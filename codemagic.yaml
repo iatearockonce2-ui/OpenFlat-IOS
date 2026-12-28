@@ -42,10 +42,16 @@ workflows:
       - name: Setup Bazel native build tools
         script: |
           set -euo pipefail
-          # GitHub composite actions do not run natively on Codemagic.
-          # If your custom Bazel build step is needed, replace the line below
-          # with the actual shell commands inside .github/actions/setup-worldline/action.yml
-          echo "Checking for setup-worldline commands..."
+          if ! command -v bazelisk >/dev/null 2>&1 && ! command -v bazel >/dev/null 2>&1; then
+            brew install bazelisk
+          fi
+          BAZEL_BIN="$(command -v bazelisk || command -v bazel)"
+          echo "Using Bazel runner: $BAZEL_BIN"
+          BAZEL_DIR="$(dirname "$BAZEL_BIN")"
+          export PATH="$BAZEL_DIR:$PATH"
+          echo "export PATH=\"$BAZEL_DIR:\$PATH\"" >> "$CM_ENV"
+          # If .github/actions/setup-worldline/action.yml sets additional env vars
+          # or downloads toolchains, append those shell commands here as well.
 
       - name: Build iOS ARM64 unsigned IPA
         script: |

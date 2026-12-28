@@ -16,7 +16,7 @@ workflows:
       - name: Collect build metadata
         script: |
           set -euo pipefail
-          export PACKAGE_PREFIX="OpenUtauMobile-${Version}-ios-arm64"
+          PACKAGE_PREFIX="OpenUtauMobile-${Version}-ios-arm64"
           echo "PACKAGE_PREFIX=$PACKAGE_PREFIX" >> "$CM_ENV"
           echo "SourceCommit=${CM_COMMIT}" >> "$CM_ENV"
           echo "ActionRunId=${CM_BUILD_ID}" >> "$CM_ENV"
@@ -31,9 +31,13 @@ workflows:
             brew install --cask dotnet-sdk
           fi
           dotnet --info
-          dotnet workload restore \
+          echo "Running elevated dotnet workload restore..."
+          if ! sudo dotnet workload restore \
             OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj \
-            --verbosity minimal
+            --verbosity minimal; then
+            echo "Fallback: running sudo dotnet workload install ios..."
+            sudo dotnet workload install ios --verbosity minimal
+          fi
 
       - name: Setup Bazel native build tools
         script: |

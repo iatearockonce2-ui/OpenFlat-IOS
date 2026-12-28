@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Product version (for example 1.2.3)
+        description: Product version (do this dumb shit or it wont work. just type 0.0.1 or sum shit lmaooooo)
         required: true
         type: string
       version_lyrics:

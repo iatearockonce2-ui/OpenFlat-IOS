@@ -1,0 +1,89 @@
+workflows:
+  ios-arm64-unsigned:
+    name: Build iOS ARM64 unsigned IPA
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    environment:
+      vars:
+        Configuration: Release
+        Version: "1.0.0"
+        BuildNumber: "1"
+        SourceCommit: ""
+        ActionRunId: ""
+        VersionLyrics: ""
+        AVALONIA_TELEMETRY_OPTOUT: "1"
+        DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+        DOTNET_NOLOGO: "1"
+    scripts:
+      - name: Collect build metadata
+        script: |
+          set -euo pipefail
+          export PACKAGE_PREFIX="OpenUtauMobile-${Version}-ios-arm64"
+          echo "PACKAGE_PREFIX=$PACKAGE_PREFIX" >> "$CM_ENV"
+          echo "BuildTimestamp=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$CM_ENV"
+          mkdir -p "$CM_BUILD_DIR/artifacts/ios-arm64-logs"
+
+      - name: Install .NET SDK and restore iOS workloads
+        script: |
+          set -euo pipefail
+          if ! command -v dotnet >/dev/null 2>&1; then
+            brew install --cask dotnet-sdk
+          fi
+          dotnet --info
+          dotnet workload restore \
+            OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj \
+            --verbosity minimal
+
+      - name: Setup Bazel native build tools
+        script: |
+          set -euo pipefail
+          ./.github/actions/setup-worldline/action.yml || true
+
+      - name: Build iOS ARM64 unsigned IPA
+        script: |
+          set -euo pipefail
+          IPA_DIR="$CM_BUILD_DIR/artifacts/ios-arm64"
+          IPA_PATH="$IPA_DIR/${PACKAGE_PREFIX}-unsigned.ipa"
+          mkdir -p "$IPA_DIR"
+
+          dotnet publish \
+            OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj \
+            --runtime ios-arm64 \
+            -p:EnableCodeSigning=false \
+            -p:BuildIpa=true \
+            -p:IpaPackagePath="$IPA_PATH" \
+            -bl:"$CM_BUILD_DIR/artifacts/ios-arm64-logs/build.binlog" \
+            --verbosity minimal
+
+          ls -lh "$IPA_PATH"
+
+          python3 - "$IPA_PATH" <<'PY'
+          import plistlib
+          import sys
+          from pathlib import PurePosixPath
+          from zipfile import ZipFile
+
+          with ZipFile(sys.argv[1]) as ipa:
+              plist_path = next(name for name in ipa.namelist()
+                                if PurePosixPath(name).match("Payload/*.app/Info.plist"))
+              info = plistlib.loads(ipa.read(plist_path))
+
+          minimum = tuple(int(part) for part in info.get("MinimumOSVersion", "0").split("."))
+          if minimum[:2] < (15, 1):
+              raise SystemExit(f"MinimumOSVersion is {info.get('MinimumOSVersion')}, expected at least 15.1")
+
+          project_uti = "pers.vocoder712.openutaumobile.ustx"
+          document_types = info.get("CFBundleDocumentTypes", [])
+          if not any(project_uti in item.get("LSItemContentTypes", []) for item in document_types):
+              raise SystemExit(f"IPA does not register the USTX document type {project_uti}")
+
+          if "audio" not in info.get("UIBackgroundModes", []):
+              raise SystemExit("IPA does not declare the audio background mode")
+
+          print(f"Minimum OS: {info['MinimumOSVersion']}")
+          print("USTX document type: registered")
+          print("Background audio: enabled")
+          PY
+    artifacts:
+      - artifacts/ios-arm64/*.ipa
+      - artifacts/ios-arm64-logs/**

@@ -1,26 +1,26 @@
-name: iOS ARM64 构建
+name: iOS ARM64 Build
 
 on:
   workflow_call:
     inputs:
       version:
-        description: 用户可见的产品版本
+        description: User-visible product version
         required: true
         type: string
       build_number:
-        description: 调用方传入的构建号
+        description: Build number passed by the caller
         required: true
         type: number
       source_sha:
-        description: 本次构建的提交 SHA
+        description: Commit SHA for this build
         required: true
         type: string
       action_run_id:
-        description: 调用方工作流的运行 ID
+        description: Run ID of the caller workflow
         required: true
         type: string
       version_lyrics:
-        description: 版本歌词
+        description: Version lyrics
         required: false
         default: ''
         type: string
@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   ios:
-    name: 构建 iOS ARM64 未签名 IPA
+    name: Build iOS ARM64 unsigned IPA
     runs-on: xcode-27
     timeout-minutes: 90
     env:
@@ -47,17 +47,17 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
     steps:
-      - name: 检出代码
+      - name: Checkout code
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: 配置 .NET SDK
+      - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
-      - name: 收集构建元数据
+      - name: Collect build metadata
         shell: bash
         run: |
           set -euo pipefail
@@ -66,12 +66,12 @@ jobs:
           echo "BuildMachine=${RUNNER_OS} / $(uname -srm)" >> "$GITHUB_ENV"
           mkdir -p "${GITHUB_WORKSPACE}/artifacts/ios-arm64-logs"
 
-      - name: 还原 iOS 工作负荷
+      - name: Restore iOS workloads
         shell: bash
         run: |
           set -euo pipefail
 
-          # 固定支持 Xcode 27.2 的工作负荷集。
+          # Pin workload set supporting Xcode 27.2.
           dotnet workload restore \
             OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj \
             --version 11.0.100.1 \
@@ -79,12 +79,12 @@ jobs:
 
           dotnet workload --info
 
-      - name: 配置 Bazel 原生构建工具
+      - name: Setup Bazel native build tools
         uses: ./.github/actions/setup-worldline
         with:
           architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
 
-      - name: 生成 iOS ARM64 未签名 IPA
+      - name: Build iOS ARM64 unsigned IPA
         shell: bash
         run: |
           set -euo pipefail
@@ -132,7 +132,7 @@ jobs:
           print("Background audio: enabled")
           PY
 
-      - name: 上传 iOS 构建失败诊断信息
+      - name: Upload iOS build failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -146,7 +146,7 @@ jobs:
           archive: true
           compression-level: 1
 
-      - name: 上传 iOS ARM64 未签名 IPA
+      - name: Upload iOS ARM64 unsigned IPA
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ env.PACKAGE_PREFIX }}-unsigned

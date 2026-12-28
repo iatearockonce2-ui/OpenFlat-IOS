@@ -10,7 +10,7 @@ on:
       build_number:
         description: Build number passed by the caller
         required: true
-        type: number
+        type: string
       source_sha:
         description: Commit SHA for this build
         required: true

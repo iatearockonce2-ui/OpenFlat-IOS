@@ -1,0 +1,28 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Product version (for example 1.2.3)
+        required: true
+        type: string
+      version_lyrics:
+        description: Optional version lyrics
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: Build unsigned iOS IPA
+    uses: ./.github/workflows/build-ios.yml
+    with:
+      version: ${{ inputs.version }}
+      build_number: ${{ github.run_number }}
+      source_sha: ${{ github.sha }}
+      action_run_id: ${{ github.run_id }}
+      version_lyrics: ${{ inputs.version_lyrics }}

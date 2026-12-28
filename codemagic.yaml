@@ -4,6 +4,7 @@ workflows:
     max_build_duration: 90
     instance_type: mac_mini_m2
     environment:
+      xcode: 26.5
       vars:
         Configuration: Release
         Version: "1.0.0"

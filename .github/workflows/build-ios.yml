@@ -31,7 +31,7 @@ permissions:
 jobs:
   ios:
     name: Build iOS ARM64 unsigned IPA
-    runs-on: xcode-27
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       Configuration: Release
@@ -44,7 +44,7 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
       VersionLyrics: ${{ inputs.version_lyrics }}
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
     steps:
       - name: Checkout code
@@ -74,7 +74,6 @@ jobs:
           # Pin workload set supporting Xcode 27.2.
           dotnet workload restore \
             OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj \
-            --version 11.0.100.1 \
             --verbosity minimal
 
           dotnet workload --info

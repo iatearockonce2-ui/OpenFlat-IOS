@@ -18,7 +18,7 @@ internal sealed record Vocaloid7RenderResult(
 /// </summary>
 internal static class Vocaloid7Native
 {
-    private const string Library = "__Internal";
+    private const string Library = "vocaloid7";
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeRender
@@ -34,7 +34,7 @@ internal static class Vocaloid7Native
 
     internal sealed class VoiceHandle : SafeHandleZeroOrMinusOneIsInvalid
     {
-        public VoiceHandle() : base(true) { }
+        private VoiceHandle() : base(true) { }
 
         protected override bool ReleaseHandle()
         {

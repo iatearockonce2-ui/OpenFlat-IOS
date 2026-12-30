@@ -258,60 +258,10 @@ def build_opensv(settings, request):
     print(f'Native opensv {rid}: {output_path}', flush=True)
 
 
-def build_openv7(settings, request):
-    """Build the pinned OpenV7 C++20 renderer as an iOS arm64 static archive."""
-    rid = settings['RuntimeIdentifier']
-    if rid != 'ios-arm64':
-        raise RuntimeError(f'OpenV7 is currently enabled only for ios-arm64, not {rid}')
-
-    source = HERE / 'rynthvx' / 'native' / 'openv7'
-    include = source / 'include'
-    source_dir = source / 'src'
-    if not (include / 'openv7' / 'capi.h').is_file():
-        raise FileNotFoundError(
-            f'OpenV7 source not found at {source}. '
-            'Initialize the RynthVX submodule with git submodule update --init --recursive.'
-        )
-
-    xcrun = shutil.which('xcrun')
-    if not xcrun:
-        raise RuntimeError('xcrun is required to build the OpenV7 iOS static library (run on macOS with Xcode).')
-    sdk = subprocess.run([xcrun, '--sdk', 'iphoneos', '--show-sdk-path'],
-                         check=True, capture_output=True, text=True).stdout.strip()
-    build_dir = ROOT / 'artifacts' / 'openv7-build' / rid
-    object_dir = build_dir / 'obj'
-    object_dir.mkdir(parents=True, exist_ok=True)
-    sources = sorted(source_dir.glob('*.cpp'))
-    if not sources:
-        raise FileNotFoundError(f'No OpenV7 C++ sources found under {source_dir}')
-
-    objects = []
-    for cpp in sources:
-        obj = object_dir / (cpp.stem + '.o')
-        command = [
-            xcrun, '--sdk', 'iphoneos', 'clang++',
-            '-c', '-O3', '-std=c++20', '-fPIC', '-ffp-contract=off',
-            '-DNDEBUG', '-D_USE_MATH_DEFINES', '-D_GNU_SOURCE',
-            '-arch', 'arm64', '-isysroot', sdk, '-miphoneos-version-min=15.1',
-            '-I', str(include), str(cpp), '-o', str(obj),
-        ]
-        subprocess.run(command, check=True)
-        objects.append(obj)
-
-    archive = request.parent / settings['NativeFileName']
-    subprocess.run([xcrun, '--sdk', 'iphoneos', 'libtool', '-static',
-                    '-o', str(archive), *map(str, objects)], check=True)
-    print(f'Native OpenV7 {rid}: {archive}', flush=True)
-
-
 def build(settings, request, run_tests, update_lock):
     """从统一参数构建一个库，直接安装 Bazel 的确定输出。"""
     library = settings['NativeLibrary']
     rid = settings['RuntimeIdentifier']
-
-    if library == 'openv7':
-        build_openv7(settings, request)
-        return
 
     if library == 'opensv':
         # main() 已经持有同一个 build_lock，这里再锁会永久等待。

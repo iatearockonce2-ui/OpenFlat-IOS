@@ -90,25 +90,30 @@ internal static class VocaloidSingerLoader
             try { found.AddRange(ScanV7(root)); }
             catch (Exception exception) { Log.Warning(exception,"Failed to scan VOCALOID7 voicebanks under {Root}",root); }
         }
+        string generatedPackages=Path.Combine(PathManager.Inst.CachePath,"Vocaloid6Packages");
+        try { found.AddRange(ScanV6Packages(generatedPackages)); }
+        catch (Exception exception) { Log.Warning(exception,"Failed to scan generated VOCALOID6 packages under {Root}",generatedPackages); }
         return found;
     }
     private static IEnumerable<USinger> ScanV6(string root)
     {
-        string generatedPackages=MaterializeRawV6Packages(root);
-        foreach(string scanRoot in new[]{root,generatedPackages}.Distinct(StringComparer.Ordinal))
+        MaterializeRawV6Packages(root);
+        return ScanV6Packages(root);
+    }
+
+    private static IEnumerable<USinger> ScanV6Packages(string scanRoot)
+    {
+        if(!Directory.Exists(scanRoot)) yield break;
+        using JsonDocument doc=JsonDocument.Parse(Vocaloid6Native.ScanVoices(scanRoot));
+        if(!doc.RootElement.TryGetProperty("voices",out JsonElement voices)||voices.ValueKind!=JsonValueKind.Array) yield break;
+        foreach(JsonElement voice in voices.EnumerateArray())
         {
-            if(!Directory.Exists(scanRoot)) continue;
-            using JsonDocument doc=JsonDocument.Parse(Vocaloid6Native.ScanVoices(scanRoot));
-            if(!doc.RootElement.TryGetProperty("voices",out JsonElement voices)||voices.ValueKind!=JsonValueKind.Array) continue;
-            foreach(JsonElement voice in voices.EnumerateArray())
-            {
-                string path=GetString(voice,"voicePath");
-                if(string.IsNullOrWhiteSpace(path)||!Directory.Exists(path)) continue;
-                string name=GetString(voice,"name");
-                if(string.IsNullOrWhiteSpace(name)) name=Path.GetFileName(path);
-                int language=ReadV6Language(path);
+            string path=GetString(voice,"voicePath");
+            if(string.IsNullOrWhiteSpace(path)||!Directory.Exists(path)) continue;
+            string name=GetString(voice,"name");
+            if(string.IsNullOrWhiteSpace(name)) name=Path.GetFileName(path);
+            int language=ReadV6Language(path);
             yield return new VocaloidSinger($"vocaloid6/{Relative(scanRoot,path)}",name,path,USingerType.Vocaloid6,"","6",language,ReadV6Languages(path,language));
-            }
         }
     }
 

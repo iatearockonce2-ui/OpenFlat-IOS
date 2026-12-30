@@ -5,7 +5,7 @@ use std::{
     ptr,
 };
 
-use freeloid_engine_v6::{ScoreNote, V6Engine};
+use freeloid_engine_v6::{scan_voice_choices, ScoreNote, V6Engine};
 use serde::{Deserialize, Serialize};
 
 pub struct Vocaloid6EngineHandle {
@@ -104,6 +104,48 @@ fn empty_render() -> Vocaloid6Render {
 pub unsafe extern "C" fn vocaloid6_free(pointer: *mut c_void) {
     if !pointer.is_null() {
         unsafe { drop(CString::from_raw(pointer.cast())); }
+    }
+}
+
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vocaloid6_scan(
+    root: *const c_char,
+    error: *mut *mut c_char,
+) -> *mut c_char {
+    if !error.is_null() {
+        unsafe { *error = ptr::null_mut(); }
+    }
+    let scanned = catch_unwind(AssertUnwindSafe(|| -> Result<String, String> {
+        let root = unsafe { read_c_string(root, "VOCALOID6 scan root")? };
+        let mut progress = |_event| {};
+        let result = scan_voice_choices(Path::new(&root), &mut progress)?;
+        let voices: Vec<serde_json::Value> = result.voices.into_iter().map(|voice| {
+            serde_json::json!({
+                "engineId": voice.engine_id,
+                "name": voice.name,
+                "rootPath": voice.root_path.to_string_lossy(),
+                "voicePath": voice.voice_path.to_string_lossy(),
+                "subtitle": voice.subtitle,
+                "artworkPath": voice.artwork_path.map(|path| path.to_string_lossy().into_owned()),
+                "defaultPhonemizer": voice.default_phonemizer
+            })
+        }).collect();
+        serde_json::to_string(&serde_json::json!({
+            "voices": voices,
+            "warnings": result.warnings
+        })).map_err(|e| e.to_string())
+    }));
+    match scanned {
+        Ok(Ok(json)) => CString::new(json).map(CString::into_raw).unwrap_or(ptr::null_mut()),
+        Ok(Err(message)) => {
+            set_error(error, message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_error(error, "VOCALOID6 voicebank scan panicked");
+            ptr::null_mut()
+        }
     }
 }
 

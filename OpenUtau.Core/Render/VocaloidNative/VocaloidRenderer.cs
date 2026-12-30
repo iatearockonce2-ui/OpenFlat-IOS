@@ -53,6 +53,7 @@ public abstract class VocaloidRendererBase : IRenderer
         {
             positionMs=batch.AnchorMs,
             leadingMs=PrerollMs,
+            samples=Array.Empty<float>(),
             estimatedLengthMs=Math.Max(0,batch.EndMs-batch.AnchorMs+2000)
         };
         progress.Complete(0,$"Track {trackNo+1}: {RendererName}");

@@ -26,7 +26,7 @@ after reviewing the upstream diff and third-party notices. Clone with
 - OpenFlat's existing `IRenderer`, singer/plugin registry, project model,
   and iOS app remain the host integration points.
 
-## Required work before enabling native builds
+## Implementation status and remaining work
 
 1. **Initial OpenV7 build integration is in place:** `native/build.py` compiles
    the pinned C++20 sources with Xcode's iPhoneOS SDK for `ios-arm64`, and

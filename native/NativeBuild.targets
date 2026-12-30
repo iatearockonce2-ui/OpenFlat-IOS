@@ -69,6 +69,12 @@
                 <LibraryFile Condition="'$(_NativePlatform)' == 'osx'">libopum_game.dylib</LibraryFile>
                 <Sources>@(_NativeCommonSource);@(_GameSource)</Sources>
             </_NativeBuild>
+            <!-- OpenV7 VOCALOID7 C++20 renderer, compiled for the iOS device target. -->
+            <_NativeBuild Include="@(_NativeRuntime)" Condition="'$(_NativePlatform)' == 'ios'">
+                <Library>openv7</Library>
+                <LibraryFile>libopenv7.a</LibraryFile>
+                <Sources>@(_NativeCommonSource);@(_OpenV7Source)</Sources>
+            </_NativeBuild>
             <!-- VOCALOID6 Rust engine bridge, compiled for the iOS device target. -->
             <_NativeBuild Include="@(_NativeRuntime)" Condition="'$(_NativePlatform)' == 'ios'">
                 <Library>vocaloid6</Library>
@@ -99,7 +105,7 @@
     </Target>
     <!-- 原生成功记录位于共享 artifacts，SDK 的 bin/obj 清理不会处理它们。 -->
     <Target Name="CleanNativeLibraries" AfterTargets="CoreClean" DependsOnTargets="SelectNativeRuntimes">
-        <Delete Files="@(_NativeRuntime->'$(_NativeRoot)../artifacts/native/%(Identity)/worldline.stamp');@(_NativeRuntime->'$(_NativeRoot)../artifacts/native/%(Identity)/game.stamp');@(_NativeRuntime->'$(_NativeRoot)../artifacts/native/%(Identity)/opensv.stamp')" />
+        <Delete Files="@(_NativeRuntime->'$(_NativeRoot)../artifacts/native/%(Identity)/worldline.stamp');@(_NativeRuntime->'$(_NativeRoot)../artifacts/native/%(Identity)/game.stamp');@(_NativeRuntime->'$(_NativeRoot)../artifacts/native/%(Identity)/opensv.stamp');@(_NativeRuntime->'$(_NativeRoot)../artifacts/native/%(Identity)/openv7.stamp');@(_NativeRuntime->'$(_NativeRoot)../artifacts/native/%(Identity)/vocaloid6.stamp')" />
     </Target>
     <Target Name="BuildNativeLibraries" DependsOnTargets="PrepareNativeBuild"
             Inputs="%(_NativeBuild.Sources);%(_NativeBuild.InputFile)" Outputs="%(_NativeBuild.Stamp)"

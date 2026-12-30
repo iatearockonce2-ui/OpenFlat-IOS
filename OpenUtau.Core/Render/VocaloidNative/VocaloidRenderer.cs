@@ -34,6 +34,16 @@ public abstract class VocaloidRendererBase : IRenderer
     public RenderResult Layout(RenderPhrase phrase)
     {
         ScoreBatch batch=CreateScores(phrase,phrase.singer as VocaloidSinger);
+        if(batch.Scores.Length==0)
+        {
+            return new RenderResult
+            {
+                positionMs=phrase.positionMs,
+                leadingMs=0,
+                samples=Array.Empty<float>(),
+                estimatedLengthMs=0
+            };
+        }
         return new RenderResult
         {
             positionMs=batch.AnchorMs,
@@ -51,11 +61,16 @@ public abstract class VocaloidRendererBase : IRenderer
         ScoreBatch batch=CreateScores(phrase,singer);
         var result=new RenderResult
         {
-            positionMs=batch.AnchorMs,
-            leadingMs=PrerollMs,
+            positionMs=batch.Scores.Length==0?phrase.positionMs:batch.AnchorMs,
+            leadingMs=batch.Scores.Length==0?0:PrerollMs,
             samples=Array.Empty<float>(),
-            estimatedLengthMs=Math.Max(0,batch.EndMs-batch.AnchorMs+2000)
+            estimatedLengthMs=batch.Scores.Length==0?0:Math.Max(0,batch.EndMs-batch.AnchorMs+2000)
         };
+        if(batch.Scores.Length==0)
+        {
+            progress.Complete(phrase.phones.Length,$"Track {trackNo+1}: {RendererName}");
+            return result;
+        }
         progress.Complete(0,$"Track {trackNo+1}: {RendererName}");
         if(cancellation.IsCancellationRequested)return result;
 

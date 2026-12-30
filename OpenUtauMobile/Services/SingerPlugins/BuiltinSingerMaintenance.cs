@@ -21,8 +21,11 @@ namespace OpenUtauMobile.Services.SingerPlugins
             // from the user's original model folder on the next singer scan.
             string path = Path.GetFullPath(singer.Location);
             string cache = Path.TrimEndingDirectorySeparator(Path.GetFullPath(PathManager.Inst.CachePath));
-            return !path.StartsWith(cache + Path.DirectorySeparatorChar,
-                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+            StringComparison comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            return !string.Equals(path, cache, comparison)
+                && !path.StartsWith(cache + Path.DirectorySeparatorChar, comparison);
         }
 
         internal static async Task UninstallAsync(USinger singer)

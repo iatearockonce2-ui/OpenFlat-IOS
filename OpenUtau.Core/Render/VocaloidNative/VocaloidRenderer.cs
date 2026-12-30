@@ -124,30 +124,36 @@ public abstract class VocaloidRendererBase : IRenderer
         double anchorMs=notes[0].StartMs;
         double endMs=notes.Max(note=>note.EndMs);
         int languageId=LanguageId(phrase.phonemizerLanguage,singer?.NativeLanguageId??0);
-        string[] scores=lanes.Select(lane=>
+        var scores=new List<string>();
+        foreach(List<ScoreNote> lane in lanes)
         {
-            var nativeNotes=lane.Select(note=>
+            var nativeNotes=new List<object>();
+            for(int i=0;i<lane.Count;i++)
             {
+                ScoreNote note=lane[i];
                 long start=(long)Math.Round((note.StartMs-anchorMs)*EngineTicksPerMs);
                 long end=(long)Math.Round((note.EndMs-anchorMs)*EngineTicksPerMs);
-                return new
+                if(i+1<lane.Count)
+                {
+                    long nextStart=(long)Math.Round((lane[i+1].StartMs-anchorMs)*EngineTicksPerMs);
+                    end=Math.Min(end,nextStart);
+                }
+                if(end<=start)continue;
+                nativeNotes.Add(new
                 {
                     startTick=start,
-                    durationTick=Math.Max(1,end-start),
+                    durationTick=end-start,
                     pitch=note.Pitch,
                     lyric=note.Lyric,
                     phonemes=string.Empty,
                     languageId
-                };
-            }).ToArray();
-            return JsonSerializer.Serialize(new
-            {
-                tempoBpm=EngineTempoBpm,
-                languageId,
-                notes=nativeNotes
-            });
-        }).ToArray();
-        return new ScoreBatch(anchorMs,endMs,scores);
+                });
+            }
+            if(nativeNotes.Count>0)
+                scores.Add(JsonSerializer.Serialize(new{tempoBpm=EngineTempoBpm,languageId,notes=nativeNotes}));
+        }
+        if(scores.Count==0)throw new InvalidOperationException("The VOCALOID phrase has no notes after native tick conversion.");
+        return new ScoreBatch(anchorMs,endMs,scores.ToArray());
     }
 
     private static int LanguageId(string? language,int fallback)

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Linq;
@@ -53,6 +54,7 @@ namespace OpenUtauMobile.ViewModels
         private static InstallChoice[] Installers() =>
         [
             .. BuiltinSingerInstallers.All.Select(item => new InstallChoice(item.Id, item.DisplayName, item.Extensions)),
+            new InstallChoice("builtin:vocaloid-folder", "VOCALOID 6 / 7 Voicebank Folder", []),
             .. SingerPluginService.Registry.Snapshot.Installers.Values
                 .OrderBy(item => item.Descriptor.DisplayName, StringComparer.CurrentCulture)
                 .ThenBy(item => item.Descriptor.Id, StringComparer.Ordinal)
@@ -126,6 +128,12 @@ namespace OpenUtauMobile.ViewModels
         {
             InstallChoice? choice = Installers().FirstOrDefault(item => item.Id == id);
             if (choice == null) return;
+            if (id == "builtin:vocaloid-folder")
+            {
+                string folder = sourcePath ?? await FilePicker.PickFolderAsync("Select a VOCALOID 6 / 7 voicebank folder");
+                if (!string.IsNullOrEmpty(folder)) await ImportVocaloidFolderAsync(folder);
+                return;
+            }
             string path = sourcePath ?? await FilePicker.PickSingleFileAsync(L.S("FilePicker.SelectSingerFile"),
                 [.. choice.Extensions.Select(extension => "*" + extension)]);
             if (string.IsNullOrEmpty(path)) return;
@@ -145,6 +153,63 @@ namespace OpenUtauMobile.ViewModels
             else if (SingerPluginService.Registry.Snapshot.Installers.TryGetValue(id, out RegisteredSingerInstaller? plugin))
             {
                 Navigator.Navigate(new PluginSingerSetupViewModel(Navigator, plugin, path));
+            }
+        }
+
+
+        /// <summary>Imports a folder containing VOCALOID6 packages/raw models and/or VOCALOID7 banks.</summary>
+        private async Task ImportVocaloidFolderAsync(string sourcePath)
+        {
+            string source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourcePath));
+            if (!Directory.Exists(source)) throw new DirectoryNotFoundException(source);
+            string[] roots = PathManager.Inst.SingersPaths.Select(Path.GetFullPath).ToArray();
+            if (roots.Any(root => IsSameOrChild(source, root)))
+            {
+                await SingerDiscoveryService.Instance.RefreshAsync(lifetime.Token);
+                return;
+            }
+
+            string destinationRoot = Path.GetFullPath(PathManager.Inst.SingersInstallPath);
+            if (IsSameOrChild(destinationRoot, source))
+                throw new IOException("Select a voicebank folder, not a parent folder containing the entire singers directory.");
+
+            Directory.CreateDirectory(destinationRoot);
+            string name = Path.GetFileName(source);
+            if (string.IsNullOrWhiteSpace(name)) throw new IOException("The selected folder has no usable name.");
+            string destination = Path.Combine(destinationRoot, name);
+            for (int suffix = 2; Directory.Exists(destination) || File.Exists(destination); suffix++)
+                destination = Path.Combine(destinationRoot, $"{name} ({suffix})");
+
+            await Task.Run(() =>
+            {
+                try { Directory.Move(source, destination); }
+                catch (IOException) { CopyVoicebankDirectory(source, destination); }
+            }, lifetime.Token);
+            await SingerDiscoveryService.Instance.RefreshAsync(lifetime.Token);
+        }
+
+        private static bool IsSameOrChild(string path, string root)
+        {
+            string normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            string normalizedPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            StringComparison comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            return normalizedPath.Equals(normalizedRoot, comparison)
+                || normalizedPath.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, comparison);
+        }
+
+        private static void CopyVoicebankDirectory(string source, string destination)
+        {
+            Directory.CreateDirectory(destination);
+            foreach (string file in Directory.GetFiles(source))
+            {
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
+                File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: false);
+            }
+            foreach (string directory in Directory.GetDirectories(source))
+            {
+                if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0) continue;
+                CopyVoicebankDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
             }
         }
 

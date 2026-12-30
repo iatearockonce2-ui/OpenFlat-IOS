@@ -51,10 +51,15 @@ namespace OpenUtauMobile.ViewModels
         /// <summary>菜单只合并展示信息，内置业务不通过插件契约调用。</summary>
         private sealed record InstallChoice(string Id, string DisplayName, ImmutableArray<string> Extensions, string? IconKey = null);
 
+        private static InstallChoice[] NativeVocaloidInstallers =>
+            OperatingSystem.IsIOS()
+                ? [new InstallChoice("builtin:vocaloid-folder", "VOCALOID 6 / 7 Voicebank Folder", [])]
+                : [];
+
         private static InstallChoice[] Installers() =>
         [
             .. BuiltinSingerInstallers.All.Select(item => new InstallChoice(item.Id, item.DisplayName, item.Extensions)),
-            new InstallChoice("builtin:vocaloid-folder", "VOCALOID 6 / 7 Voicebank Folder", []),
+            .. NativeVocaloidInstallers,
             .. SingerPluginService.Registry.Snapshot.Installers.Values
                 .OrderBy(item => item.Descriptor.DisplayName, StringComparer.CurrentCulture)
                 .ThenBy(item => item.Descriptor.Id, StringComparer.Ordinal)

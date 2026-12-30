@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -13,61 +14,173 @@ public abstract class VocaloidRendererBase : IRenderer
 {
     private const int SampleRate=44100;
     private const double PrerollMs=500;
+    private const double EngineTempoBpm=120;
+    private const double EngineTicksPerMs=EngineTempoBpm*480.0/60000.0;
     private static readonly ConcurrentDictionary<ulong,RenderPitchResult> pitchCache=new();
+
+    private sealed record ScoreNote(double StartMs,double EndMs,int Pitch,string Lyric);
+    private sealed record ScoreBatch(double AnchorMs,double EndMs,string[] Scores);
+
     public abstract USingerType SingerType {get;}
     protected abstract string RendererName {get;}
     protected abstract bool IsV6 {get;}
     public bool SupportsRenderPitch=>true;
     public bool SupportsPhonemeEnvelope=>false;
     public bool SupportsExpression(UExpressionDescriptor descriptor)=>false;
-    public RenderResult Layout(RenderPhrase phrase)=>new(){positionMs=phrase.positionMs,leadingMs=PrerollMs,estimatedLengthMs=Math.Max(0,phrase.durationMs+2000)};
-    public async Task<RenderResult> Render(RenderPhrase phrase,Progress progress,int trackNo,CancellationTokenSource cancellation,bool isPreRender=false,RenderPhraseEvents? renderEvents=null)
+
+    public RenderResult Layout(RenderPhrase phrase)
     {
-        if(phrase.singer is not VocaloidSinger singer) throw new InvalidOperationException($"{RendererName} requires a native VOCALOID singer.");
-        var result=Layout(phrase);
-        string score=BuildScore(phrase,singer);
+        ScoreBatch batch=CreateScores(phrase);
+        return new RenderResult
+        {
+            positionMs=batch.AnchorMs,
+            leadingMs=PrerollMs,
+            estimatedLengthMs=Math.Max(0,batch.EndMs-batch.AnchorMs+2000)
+        };
+    }
+
+    public async Task<RenderResult> Render(RenderPhrase phrase,Progress progress,int trackNo,
+        CancellationTokenSource cancellation,bool isPreRender=false,RenderPhraseEvents? renderEvents=null)
+    {
+        if(phrase.singer is not VocaloidSinger singer)
+            throw new InvalidOperationException($"{RendererName} requires a native VOCALOID singer.");
+        ScoreBatch batch=CreateScores(phrase);
+        var result=new RenderResult
+        {
+            positionMs=batch.AnchorMs,
+            leadingMs=PrerollMs,
+            estimatedLengthMs=Math.Max(0,batch.EndMs-batch.AnchorMs+2000)
+        };
         progress.Complete(0,$"Track {trackNo+1}: {RendererName}");
         if(cancellation.IsCancellationRequested)return result;
-        object rendered=await Task.Run<object>(()=>{cancellation.Token.ThrowIfCancellationRequested();return IsV6?(object)singer.RenderV6(score):singer.RenderV7(score);},cancellation.Token).ConfigureAwait(false);
+
+        var rendered=await Task.Run(() =>
+        {
+            var voices=new List<(float[] Samples,float[] Pitches,double PitchFrameMs)>();
+            foreach(string score in batch.Scores)
+            {
+                cancellation.Token.ThrowIfCancellationRequested();
+                if(IsV6)
+                {
+                    var voice=singer.RenderV6(score);
+                    voices.Add((voice.Samples,voice.Pitches,voice.PitchFrameMs));
+                }
+                else
+                {
+                    var voice=singer.RenderV7(score);
+                    voices.Add((voice.Samples,voice.Pitches,voice.PitchFrameMs));
+                }
+            }
+            return voices;
+        },cancellation.Token).ConfigureAwait(false);
+
         if(cancellation.IsCancellationRequested)return result;
-        if(rendered is Vocaloid6RenderResult a){result.samples=a.Samples;pitchCache[phrase.hash]=MakePitch(phrase,a.Pitches,a.PitchFrameMs);}
-        else if(rendered is Vocaloid7RenderResult b){result.samples=b.Samples;pitchCache[phrase.hash]=MakePitch(phrase,b.Pitches,b.PitchFrameMs);}
+        int sampleCount=rendered.Count==0?0:rendered.Max(item=>item.Samples.Length);
+        result.samples=new float[sampleCount];
+        foreach(var voice in rendered)
+            for(int i=0;i<voice.Samples.Length;i++)
+                result.samples[i]+=voice.Samples[i];
+        for(int i=0;i<result.samples.Length;i++)
+            result.samples[i]=Math.Clamp(result.samples[i],-1f,1f);
+
+        if(rendered.Count>0)
+        {
+            var melody=rendered[0];
+            pitchCache[phrase.hash]=MakePitch(phrase,batch.AnchorMs,melody.Pitches,melody.PitchFrameMs);
+        }
         result.estimatedLengthMs=result.samples.Length*1000.0/SampleRate;
         progress.Complete(phrase.phones.Length,$"Track {trackNo+1}: {RendererName}");
         Renderers.ApplyDynamics(phrase,result);
         DocManager.Inst.ExecuteCmd(new WaveformReadyNotification());
         return result;
     }
-    private static string BuildScore(RenderPhrase phrase,VocaloidSinger singer)
+
+    private static ScoreBatch CreateScores(RenderPhrase phrase)
     {
-        double tempo=phrase.phones.FirstOrDefault()?.tempo??120.0;
-        var notes=phrase.notes.Select((note,index)=>new{
-            startTick=(long)note.position,durationTick=(long)Math.Max(1,note.duration),
-            pitch=note.tone,lyric=note.lyric,
-            phonemes=string.Empty,
-            languageId=LanguageId(phrase.phonemizerLanguage,singer.NativeLanguageId)
+        var notes=phrase.notes
+            .Where(note=>note.duration>0&&note.tone>=0&&note.tone<=127)
+            .Select(note=>new ScoreNote(
+                phrase.timeAxis.TickPosToMsPos(phrase.position+note.position),
+                phrase.timeAxis.TickPosToMsPos(phrase.position+note.position+note.duration),
+                note.tone,note.lyric??string.Empty))
+            .Where(note=>note.EndMs>note.StartMs)
+            .OrderBy(note=>note.StartMs)
+            .ThenBy(note=>note.EndMs)
+            .ToArray();
+        if(notes.Length==0)throw new InvalidOperationException("The VOCALOID phrase contains no renderable notes.");
+
+        // The native engines accept monophonic scores. Partition overlapping notes
+        // into independent voices, then mix the resulting buffers at one shared origin.
+        var lanes=new List<List<ScoreNote>>();
+        var laneEnds=new List<double>();
+        foreach(ScoreNote note in notes)
+        {
+            int lane=laneEnds.FindIndex(end=>end<=note.StartMs);
+            if(lane<0){lane=lanes.Count;lanes.Add(new List<ScoreNote>());laneEnds.Add(double.NegativeInfinity);}
+            lanes[lane].Add(note);
+            laneEnds[lane]=note.EndMs;
+        }
+
+        double anchorMs=notes[0].StartMs;
+        double endMs=notes.Max(note=>note.EndMs);
+        int languageId=LanguageId(phrase.phonemizerLanguage);
+        string[] scores=lanes.Select(lane=>
+        {
+            var nativeNotes=lane.Select(note=>
+            {
+                long start=(long)Math.Round((note.StartMs-anchorMs)*EngineTicksPerMs);
+                long end=(long)Math.Round((note.EndMs-anchorMs)*EngineTicksPerMs);
+                return new
+                {
+                    startTick=start,
+                    durationTick=Math.Max(1,end-start),
+                    pitch=note.Pitch,
+                    lyric=note.Lyric,
+                    phonemes=string.Empty,
+                    languageId
+                };
+            }).ToArray();
+            return JsonSerializer.Serialize(new
+            {
+                tempoBpm=EngineTempoBpm,
+                languageId,
+                notes=nativeNotes
+            });
         }).ToArray();
-        return JsonSerializer.Serialize(new{tempoBpm=tempo>0?tempo:120.0,languageId=LanguageId(phrase.phonemizerLanguage,singer.NativeLanguageId),notes});
+        return new ScoreBatch(anchorMs,endMs,scores);
     }
-    private static int LanguageId(string? language,int fallback)
+
+    private static int LanguageId(string? language)
     {
-        if(string.IsNullOrWhiteSpace(language)) return fallback;
+        if(string.IsNullOrWhiteSpace(language))return 0;
         string value=language.Trim().ToLowerInvariant();
-        if(value.Contains("english")||value=="en") return 1;
-        if(value.Contains("chinese")||value.Contains("mandarin")||value=="zh"||value=="zh-cn") return 4;
-        if(value.Contains("japanese")||value=="ja"||value=="jp") return 0;
-        return fallback;
+        if(value.Contains("english")||value=="en")return 1;
+        if(value.Contains("chinese")||value.Contains("mandarin")||value=="zh"||value=="zh-cn")return 4;
+        if(value.Contains("japanese")||value=="ja"||value=="jp")return 0;
+        return 0;
     }
-    private static RenderPitchResult MakePitch(RenderPhrase phrase,float[] pitches,double frameMs)
+
+    private static RenderPitchResult MakePitch(RenderPhrase phrase,double anchorMs,float[] pitches,double frameMs)
     {
         if(frameMs<=0)frameMs=5;
         var ticks=new float[pitches.Length];
-        for(int i=0;i<pitches.Length;i++) ticks[i]=phrase.timeAxis.MsPosToTickPos(phrase.positionMs-PrerollMs+i*frameMs)-phrase.position;
-        return new RenderPitchResult{ticks=ticks,tones=pitches,voiced=pitches.Select(p=>p>=0).ToArray()};
+        for(int i=0;i<pitches.Length;i++)
+            ticks[i]=phrase.timeAxis.MsPosToTickPos(anchorMs-PrerollMs+i*frameMs)-phrase.position;
+        return new RenderPitchResult
+        {
+            ticks=ticks,
+            tones=pitches,
+            voiced=pitches.Select(p=>p>=0).ToArray()
+        };
     }
-    public RenderPitchResult LoadRenderedPitch(RenderPhrase phrase)=>pitchCache.TryGetValue(phrase.hash,out var p)?p:null;
-    public UExpressionDescriptor[] GetSuggestedExpressions(USinger singer,URenderSettings renderSettings)=>Array.Empty<UExpressionDescriptor>();
+
+    public RenderPitchResult LoadRenderedPitch(RenderPhrase phrase)
+        =>pitchCache.TryGetValue(phrase.hash,out var pitch)?pitch:null;
+
+    public UExpressionDescriptor[] GetSuggestedExpressions(USinger singer,URenderSettings renderSettings)
+        =>Array.Empty<UExpressionDescriptor>();
 }
+
 [Renderer(Renderers.VOCALOID6,USingerType.Vocaloid6)]
 public sealed class Vocaloid6Renderer:VocaloidRendererBase
 {
@@ -76,6 +189,7 @@ public sealed class Vocaloid6Renderer:VocaloidRendererBase
     protected override bool IsV6=>true;
     public Vocaloid6Renderer(){}
 }
+
 [Renderer(Renderers.VOCALOID7,USingerType.Vocaloid7)]
 public sealed class Vocaloid7Renderer:VocaloidRendererBase
 {

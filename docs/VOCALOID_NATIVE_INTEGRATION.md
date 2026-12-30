@@ -36,22 +36,26 @@ after reviewing the upstream diff and third-party notices. Clone with
    build workflow is configured, but its first build has not yet been
    confirmed successful.
 2. **Singer discovery and registration are implemented:** the core now has
-   separate VOCALOID6 and VOCALOID7 singer types. V6 discovery currently finds
-   RynthVX package folders (`v6.yaml` + `bank.json`); V7 discovery reads
-   `.vmanifest` files and creates one catalog entry per voice type. Raw V6
-   model-folder discovery and a dedicated iOS voicebank import screen remain
-   outstanding.
+   separate VOCALOID6 and VOCALOID7 singer types. V6 discovery finds RynthVX
+   packages (`v6.yaml` + `bank.json`) and materializes metadata-only packages
+   for raw V6 model folders; the large model files stay in their original
+   user-selected folder. V7 discovery reads `.vmanifest` files and creates
+   one catalog entry per voice type. The singer manager now has a folder-import
+   action for adding voicebank directories to the existing singers folder.
 3. **Initial phrase renderers are connected:** both renderers convert OpenFlat
    phrase notes to native score JSON, request native audio and pitch buffers,
-   and map the engine's 44.1 kHz output into the existing render result. Native
-   G2P is used rather than forwarding OpenFlat phoneme strings, because the
-   engine phoneme inventories are not yet proven interchangeable. The V7
-   English G2P resource path is not configured yet, so English rendering is
-   not verified.
-4. Rendering limitations remain: the initial adapter uses one tempo value per
-   phrase, does not yet forward expression curves, vibrato/controller data,
-   phoneme timing edits, or cancellation into an active native render, and
-   keeps a basic in-memory pitch cache. These need tests and refinement.
+   and map the engine's 44.1 kHz output into the existing render result.
+   Overlapping notes are partitioned into monophonic native passes and mixed
+   back together; project tempo maps are converted to a constant native tempo
+   while preserving note timing. Native G2P is used rather than forwarding
+   OpenFlat phoneme strings, because the engine phoneme inventories are not
+   yet proven interchangeable. For VOCALOID7 English G2P, place the
+   user-supplied `G2PAManager_ENG.dll` in OpenFlat's `Dependencies` folder;
+   this path is passed to the engine, but English rendering is not yet verified.
+4. Rendering limitations remain: expression curves, vibrato/controller data,
+   and phoneme timing edits are not yet forwarded. Cancellation is checked
+   between native passes but cannot interrupt a render already running inside
+   the native engine. Pitch cache lifetime and memory behavior need testing.
 5. The VOCALOID7 spike document describes a large-stack risk, but the pinned
    `vocoder.cpp` currently stores `sides_` in a `std::vector` and resizes it
    on the heap. Keep a stress test for worker-thread stack use on an actual

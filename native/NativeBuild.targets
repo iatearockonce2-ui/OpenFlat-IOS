@@ -54,8 +54,9 @@
                               Exclude="$(_NativeRoot)**/__pycache__/**;$(_NativeRoot)**/*.md;$(_NativeRoot)**/LICENSE*;$(_NativeRoot)worldline/WorldlineIosResolver.cs" />
             <_GameSource Include="$(_NativeRoot)game/**/*" Exclude="$(_NativeRoot)**/__pycache__/**;$(_NativeRoot)**/*.md" />
             <!-- Pinned RynthVX engine source dependencies for the iOS native archives. -->
-            <_OpenV7Source Include="$(_NativeRoot)rynthvx/native/openv7/**/*.cpp;$(_NativeRoot)rynthvx/native/openv7/include/**/*.h" />
-            <_Vocaloid6Source Include="$(_NativeRoot)vocaloid6-bridge/Cargo.toml;$(_NativeRoot)vocaloid6-bridge/src/**/*.rs;$(_NativeRoot)vocaloid6-bridge/include/**/*.h;$(_NativeRoot)rynthvx/native/freeloid/engine-api/**/*.rs;$(_NativeRoot)rynthvx/native/freeloid/engine-api/Cargo.toml;$(_NativeRoot)rynthvx/native/freeloid/engines/v6/**/*.rs;$(_NativeRoot)rynthvx/native/freeloid/engines/v6/Cargo.toml;$(_NativeRoot)rynthvx/native/freeloid/engines/g2p/**/*.rs;$(_NativeRoot)rynthvx/native/freeloid/engines/g2p/Cargo.toml" />
+            <_OpenV7Source Include="$(_NativeRoot)rynthvx/native/openv7/**/*.cpp;$(_NativeRoot)rynthvx/native/openv7/include/**/*.h;$(_NativeRoot)rynthvx/native/openv7/include/**/*.hpp" />
+            <_Vocaloid6Source Include="$(_NativeRoot)vocaloid6-bridge/**/*;$(_NativeRoot)rynthvx/native/freeloid/engine-api/**/*;$(_NativeRoot)rynthvx/native/freeloid/engines/v6/**/*;$(_NativeRoot)rynthvx/native/freeloid/engines/g2p/**/*"
+                              Exclude="$(_NativeRoot)rynthvx/native/freeloid/**/*.md" />
             <_NativeBuild Include="@(_NativeRuntime)">
                 <Library>worldline</Library>
                 <LibraryFile>libworldline.so</LibraryFile>

@@ -9,7 +9,7 @@ using OpenUtau.Core.Util;
 
 namespace OpenUtau.Core.Render.VocaloidNative;
 
-internal abstract class VocaloidRendererBase : IRenderer
+public abstract class VocaloidRendererBase : IRenderer
 {
     private const int SampleRate=44100;
     private const double PrerollMs=500;
@@ -44,10 +44,19 @@ internal abstract class VocaloidRendererBase : IRenderer
         var notes=phrase.notes.Select((note,index)=>new{
             startTick=(long)note.position,durationTick=(long)Math.Max(1,note.duration),
             pitch=note.tone,lyric=note.lyric,
-            phonemes=string.Join(" ",phrase.phones.Where(p=>p.noteIndex==index).Select(p=>p.phoneme).Where(p=>!string.IsNullOrWhiteSpace(p))),
-            languageId=singer.NativeLanguageId
+            phonemes=string.Empty,
+            languageId=LanguageId(phrase.phonemizerLanguage,singer.NativeLanguageId)
         }).ToArray();
-        return JsonSerializer.Serialize(new{tempoBpm=tempo>0?tempo:120.0,languageId=singer.NativeLanguageId,notes});
+        return JsonSerializer.Serialize(new{tempoBpm=tempo>0?tempo:120.0,languageId=LanguageId(phrase.phonemizerLanguage,singer.NativeLanguageId),notes});
+    }
+    private static int LanguageId(string? language,int fallback)
+    {
+        if(string.IsNullOrWhiteSpace(language)) return fallback;
+        string value=language.Trim().ToLowerInvariant();
+        if(value.Contains("english")||value=="en") return 1;
+        if(value.Contains("chinese")||value.Contains("mandarin")||value=="zh"||value=="zh-cn") return 4;
+        if(value.Contains("japanese")||value=="ja"||value=="jp") return 0;
+        return fallback;
     }
     private static RenderPitchResult MakePitch(RenderPhrase phrase,float[] pitches,double frameMs)
     {

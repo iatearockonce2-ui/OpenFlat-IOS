@@ -1,0 +1,4 @@
+[submodule "native/rynthvx"]
+	path = native/rynthvx
+	url = https://github.com/iatearockonce2-ui/rynthvx.git
+	branch = iOS-beta-0.1.5-beta-release

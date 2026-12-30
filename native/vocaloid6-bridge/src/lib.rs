@@ -62,12 +62,13 @@ fn set_error(target: *mut *mut c_char, message: impl AsRef<str>) {
     unsafe { *target = value.into_raw(); }
 }
 
-unsafe fn read_c_string<'a>(value: *const c_char, label: &str) -> Result<&'a str, String> {
+unsafe fn read_c_string(value: *const c_char, label: &str) -> Result<String, String> {
     if value.is_null() {
         return Err(format!("{label} is null"));
     }
     unsafe { CStr::from_ptr(value) }
         .to_str()
+        .map(str::to_owned)
         .map_err(|_| format!("{label} is not valid UTF-8"))
 }
 
@@ -118,7 +119,7 @@ pub unsafe extern "C" fn vocaloid6_open(
     let opened = catch_unwind(AssertUnwindSafe(|| {
         let directory = unsafe { read_c_string(directory, "VOCALOID6 voice directory")? };
         let speaker = (speaker >= 0).then_some(speaker);
-        V6Engine::load_with_speaker(Path::new(directory), speaker)
+        V6Engine::load_with_speaker(Path::new(&directory), speaker)
             .map(|engine| Vocaloid6EngineHandle { engine })
             .map_err(|e| e.to_string())
     }));
@@ -162,7 +163,7 @@ pub unsafe extern "C" fn vocaloid6_render(
 
     let rendered = catch_unwind(AssertUnwindSafe(|| -> Result<Vocaloid6Render, String> {
         let score_text = unsafe { read_c_string(score_json, "VOCALOID6 score JSON")? };
-        let request: RenderRequest = serde_json::from_str(score_text)
+        let request: RenderRequest = serde_json::from_str(&score_text)
             .map_err(|e| format!("VOCALOID6 score JSON: {e}"))?;
         let notes: Vec<ScoreNote> = request.notes.into_iter().map(|note| ScoreNote {
             start_tick: note.start_tick,

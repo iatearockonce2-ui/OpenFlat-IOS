@@ -112,6 +112,8 @@ namespace OpenUtauMobile.Services.SingerPlugins
                 new("builtin:diffsinger", USingerType.DiffSinger, "DiffSinger", [Renderers.DIFFSINGER], Renderers.DIFFSINGER),
                 new("builtin:voicevox", USingerType.Voicevox, "VOICEVOX", [Renderers.VOICEVOX], Renderers.VOICEVOX),
                 new("builtin:neutrino", USingerType.Neutrino, "NEUTRINO", [Renderers.NEUTRINO], Renderers.NEUTRINO),
+                new("builtin:vocaloid6", USingerType.Vocaloid6, "VOCALOID 6", [Renderers.VOCALOID6], Renderers.VOCALOID6),
+                new("builtin:vocaloid7", USingerType.Vocaloid7, "VOCALOID 7", [Renderers.VOCALOID7], Renderers.VOCALOID7),
                 new("builtin:synthv", USingerType.SynthV, "SynthV", [Renderers.SYNTHV], Renderers.SYNTHV),
                 new(SynthVIds.FlatSingerType, USingerType.SynthVFlat, "SV Flat", [Renderers.SYNTHV], Renderers.SYNTHV),
                 new(RvcVoiceIds.SingerType, USingerType.Rvc, "RVC", [Renderers.RVC], Renderers.RVC,

@@ -17,6 +17,8 @@ public abstract class VocaloidRendererBase : IRenderer
     private const double EngineTempoBpm=120;
     private const double EngineTicksPerMs=EngineTempoBpm*480.0/60000.0;
     private static readonly ConcurrentDictionary<ulong,RenderPitchResult> pitchCache=new();
+    private static readonly ConcurrentQueue<(ulong Hash,RenderPitchResult Value)> pitchCacheOrder=new();
+    private const int PitchCacheLimit=128;
 
     private sealed record ScoreNote(double StartMs,double EndMs,int Pitch,string Lyric);
     private sealed record ScoreBatch(double AnchorMs,double EndMs,string[] Scores);
@@ -87,7 +89,7 @@ public abstract class VocaloidRendererBase : IRenderer
         if(rendered.Count>0)
         {
             var melody=rendered[0];
-            pitchCache[phrase.hash]=MakePitch(phrase,batch.AnchorMs,melody.Pitches,melody.PitchFrameMs);
+            StorePitch(phrase.hash,MakePitch(phrase,batch.AnchorMs,melody.Pitches,melody.PitchFrameMs));
         }
         result.estimatedLengthMs=result.samples.Length*1000.0/SampleRate;
         progress.Complete(phrase.phones.Length,$"Track {trackNo+1}: {RendererName}");
@@ -179,6 +181,17 @@ public abstract class VocaloidRendererBase : IRenderer
             tones=pitches,
             voiced=pitches.Select(p=>p>=0).ToArray()
         };
+    }
+
+    private static void StorePitch(ulong hash,RenderPitchResult value)
+    {
+        pitchCache[hash]=value;
+        pitchCacheOrder.Enqueue((hash,value));
+        while(pitchCache.Count>PitchCacheLimit&&pitchCacheOrder.TryDequeue(out var old))
+        {
+            if(pitchCache.TryGetValue(old.Hash,out var current)&&ReferenceEquals(current,old.Value))
+                pitchCache.TryRemove(old.Hash,out _);
+        }
     }
 
     public RenderPitchResult LoadRenderedPitch(RenderPhrase phrase)

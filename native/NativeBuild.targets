@@ -69,6 +69,12 @@
                 <LibraryFile Condition="'$(_NativePlatform)' == 'osx'">libopum_game.dylib</LibraryFile>
                 <Sources>@(_NativeCommonSource);@(_GameSource)</Sources>
             </_NativeBuild>
+            <!-- VOCALOID6 Rust engine bridge, compiled for the iOS device target. -->
+            <_NativeBuild Include="@(_NativeRuntime)" Condition="'$(_NativePlatform)' == 'ios'">
+                <Library>vocaloid6</Library>
+                <LibraryFile>libvocaloid6_bridge.a</LibraryFile>
+                <Sources>@(_NativeCommonSource);@(_Vocaloid6Source)</Sources>
+            </_NativeBuild>
             <!-- OpenSV+ Synth V 2 synthesis library (CMake, not Bazel). -->
             <_NativeBuild Include="@(_NativeRuntime)" Condition="'$(_NativeDesktop)' == 'true' or '$(_NativePlatform)' == 'android'">
                 <Library>opensv</Library>

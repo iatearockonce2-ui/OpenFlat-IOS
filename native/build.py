@@ -258,6 +258,40 @@ def build_opensv(settings, request):
     print(f'Native opensv {rid}: {output_path}', flush=True)
 
 
+def build_vocaloid6(settings, request):
+    """Build the VOCALOID6 Rust bridge as an iOS arm64 static archive."""
+    rid = settings['RuntimeIdentifier']
+    if rid != 'ios-arm64':
+        raise RuntimeError(f'VOCALOID6 is currently enabled only for ios-arm64, not {rid}')
+
+    cargo = shutil.which('cargo')
+    if not cargo:
+        raise RuntimeError('cargo was not found; install the Rust toolchain and the aarch64-apple-ios target.')
+    manifest = HERE / 'vocaloid6-bridge' / 'Cargo.toml'
+    if not manifest.is_file():
+        raise FileNotFoundError(f'VOCALOID6 bridge manifest not found: {manifest}')
+    if not (HERE / 'rynthvx' / 'native' / 'freeloid' / 'engines' / 'v6' / 'Cargo.toml').is_file():
+        raise FileNotFoundError(
+            'VOCALOID6 engine source not found. Initialize the RynthVX submodule with '
+            'git submodule update --init --recursive.'
+        )
+
+    target_dir = ROOT / 'artifacts' / 'vocaloid6-cargo'
+    environment = dict(os.environ)
+    environment['CARGO_TARGET_DIR'] = str(target_dir)
+    subprocess.run([
+        cargo, 'build', '--manifest-path', str(manifest),
+        '--release', '--target', 'aarch64-apple-ios',
+    ], cwd=ROOT, env=environment, check=True)
+
+    built = target_dir / 'aarch64-apple-ios' / 'release' / 'libvocaloid6_bridge.a'
+    if not built.is_file():
+        raise FileNotFoundError(f'Cargo did not produce the VOCALOID6 archive: {built}')
+    archive = request.parent / settings['NativeFileName']
+    shutil.copy2(built, archive)
+    print(f'Native VOCALOID6 {rid}: {archive}', flush=True)
+
+
 def build(settings, request, run_tests, update_lock):
     """从统一参数构建一个库，直接安装 Bazel 的确定输出。"""
     library = settings['NativeLibrary']

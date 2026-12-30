@@ -38,6 +38,7 @@ public abstract class VocaloidRendererBase : IRenderer
         {
             positionMs=batch.AnchorMs,
             leadingMs=PrerollMs,
+            samples=Array.Empty<float>(),
             estimatedLengthMs=Math.Max(0,batch.EndMs-batch.AnchorMs+2000)
         };
     }

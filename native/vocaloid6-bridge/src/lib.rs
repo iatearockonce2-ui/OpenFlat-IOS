@@ -6,7 +6,7 @@ use std::{
 };
 
 use freeloid_engine_v6::{ScoreNote, V6Engine};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 struct Vocaloid6EngineHandle {
     engine: V6Engine,
@@ -39,6 +39,16 @@ struct NoteInput {
     pitch: i32,
     lyric: String,
     #[serde(default)]
+    phonemes: String,
+    language_id: i32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RenderedNoteOutput {
+    start_tick: i64,
+    duration_tick: i64,
+    pitch: i32,
     phonemes: String,
     language_id: i32,
 }
@@ -165,7 +175,14 @@ pub unsafe extern "C" fn vocaloid6_render(
         let engine = unsafe { &*engine };
         let rendered = engine.engine.render_score(request.tempo_bpm, request.language_id, &notes)
             .map_err(|e| e.to_string())?;
-        let notes_json = serde_json::to_string(&rendered.notes)
+        let notes: Vec<RenderedNoteOutput> = rendered.notes.iter().map(|note| RenderedNoteOutput {
+            start_tick: note.start_tick,
+            duration_tick: note.duration_tick,
+            pitch: note.pitch,
+            phonemes: note.phonemes.clone(),
+            language_id: note.language_id,
+        }).collect();
+        let notes_json = serde_json::to_string(&notes)
             .map_err(|e| format!("VOCALOID6 notes JSON: {e}"))?;
         let positions_json = serde_json::to_string(&rendered.positions)
             .map_err(|e| format!("VOCALOID6 positions JSON: {e}"))?;

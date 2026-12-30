@@ -28,26 +28,37 @@ after reviewing the upstream diff and third-party notices. Clone with
 
 ## Implementation status and remaining work
 
-1. **Native archive build paths are in place:** OpenV7 is compiled from C++20
+1. **Native build integration is wired:** OpenV7 is compiled from C++20
    sources with Xcode's iPhoneOS SDK; the V6 bridge is compiled as a Rust
-   `staticlib` for `aarch64-apple-ios`. Both archives are added to the existing
-   iOS `NativeReference` pipeline. The managed P/Invoke wrappers resolve
-   symbols from the app image. These build paths have not yet been run on a
-   macOS/Xcode builder.
-2. The V6 bridge accepts score JSON with explicit phoneme strings so OpenFlat
-   can use its own phonemizers. The underlying V6 crate still contains its
-   G2P dependency; licensing and the exact distribution strategy remain open.
-3. The VOCALOID7 spike document describes a large-stack risk, but the pinned
+   `staticlib` for `aarch64-apple-ios`. Both archives are added to the iOS
+   `NativeReference` pipeline. The iOS workflow now checks out the engine
+   submodule recursively and installs the Rust iOS target. A feature-branch
+   build workflow is configured, but its first build has not yet been
+   confirmed successful.
+2. **Singer discovery and registration are implemented:** the core now has
+   separate VOCALOID6 and VOCALOID7 singer types. V6 discovery currently finds
+   RynthVX package folders (`v6.yaml` + `bank.json`); V7 discovery reads
+   `.vmanifest` files and creates one catalog entry per voice type. Raw V6
+   model-folder discovery and a dedicated iOS voicebank import screen remain
+   outstanding.
+3. **Initial phrase renderers are connected:** both renderers convert OpenFlat
+   phrase notes to native score JSON, request native audio and pitch buffers,
+   and map the engine's 44.1 kHz output into the existing render result. Native
+   G2P is used rather than forwarding OpenFlat phoneme strings, because the
+   engine phoneme inventories are not yet proven interchangeable. The V7
+   English G2P resource path is not configured yet, so English rendering is
+   not verified.
+4. Rendering limitations remain: the initial adapter uses one tempo value per
+   phrase, does not yet forward expression curves, vibrato/controller data,
+   phoneme timing edits, or cancellation into an active native render, and
+   keeps a basic in-memory pitch cache. These need tests and refinement.
+5. The VOCALOID7 spike document describes a large-stack risk, but the pinned
    `vocoder.cpp` currently stores `sides_` in a `std::vector` and resizes it
-   on the heap. The old warning appears stale; retain a runtime stress test
-   to confirm worker-thread stack usage on an actual iOS device.
-4. Implement OpenFlat singer discovery, voice metadata, and registration for
-   V6 and V7 through its existing singer/plugin architecture.
-5. Connect score conversion, phonemization, phrase rendering, cancellation,
-   and returned audio/pitch data to OpenFlat's existing renderer pipeline.
-6. Add tests with synthetic fixtures and user-supplied voicebanks; verify
-   silence handling, phrase boundaries, pitch alignment, memory ownership,
-   and repeated render cleanup.
+   on the heap. Keep a stress test for worker-thread stack use on an actual
+   iOS device.
+6. Add automated tests with synthetic fixtures and user-supplied voicebanks;
+   verify score mapping, rests, phrase boundaries, tempo changes, pitch
+   alignment, memory ownership, repeated render cleanup, and device playback.
 
 ## Third-party licensing gate
 
@@ -66,7 +77,8 @@ vendored engines or their assets.
 
 ## Status
 
-Both native archives now have initial iOS build definitions, and managed C#
-interop wrappers exist for V6 and V7. Neither wrapper is connected to
-OpenFlat's render pipeline yet. No macOS/Xcode build, voicebank load, audio
-render, or device playback has been verified.
+The repository now contains native build definitions, C# interop wrappers,
+V6/V7 singer discovery, singer type registration, and initial phrase renderer
+adapters. This is implementation work, not a verified working release: no
+successful macOS/Xcode build, voicebank load, audio render, or device playback
+has yet been confirmed.

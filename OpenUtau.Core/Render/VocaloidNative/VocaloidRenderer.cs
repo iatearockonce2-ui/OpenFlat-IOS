@@ -144,6 +144,15 @@ public abstract class VocaloidRendererBase : IRenderer
         double anchorMs=notes[0].StartMs;
         double endMs=notes.Max(note=>note.EndMs);
         int languageId=LanguageId(phrase.phonemizerLanguage,singer);
+        float[]? pitchValues=null;
+        long[]? pitchTicks=null;
+        // The host pitch grid is a MIDI-cent contour at five-tick intervals.
+        // The native score APIs accept the same contour as score-relative ticks.
+        // A single contour cannot represent multiple simultaneous pitches, so
+        // only attach it when this phrase maps to one monophonic native lane.
+        if(lanes.Count==1)
+            TryBuildPitchEdit(phrase,anchorMs,out pitchValues,out pitchTicks);
+
         var scores=new List<string>();
         foreach(List<ScoreNote> lane in lanes)
         {
@@ -170,9 +179,47 @@ public abstract class VocaloidRendererBase : IRenderer
                 });
             }
             if(nativeNotes.Count>0)
-                scores.Add(JsonSerializer.Serialize(new{tempoBpm=EngineTempoBpm,languageId,notes=nativeNotes}));
+            {
+                var score=new Dictionary<string,object>
+                {
+                    ["tempoBpm"]=EngineTempoBpm,
+                    ["languageId"]=languageId,
+                    ["notes"]=nativeNotes
+                };
+                if(lanes.Count==1&&pitchValues is {Length:>0}&&pitchTicks is {Length:>0})
+                {
+                    score["pitch"]=pitchValues;
+                    score["pitchTicks"]=pitchTicks;
+                }
+                scores.Add(JsonSerializer.Serialize(score));
+            }
         }
         return new ScoreBatch(anchorMs,endMs,scores.ToArray());
+    }
+
+    private static void TryBuildPitchEdit(RenderPhrase phrase,double anchorMs,out float[]? values,out long[]? ticks)
+    {
+        var pitchValues=new List<float>();
+        var pitchTicks=new List<long>();
+        for(int i=0;i<phrase.pitches.Length;i++)
+        {
+            float value=phrase.pitches[i];
+            if(!float.IsFinite(value))continue;
+            int absoluteTick=phrase.position-phrase.leading+i*5;
+            double absoluteMs=phrase.timeAxis.TickPosToMsPos(absoluteTick);
+            long relativeTick=(long)Math.Round((absoluteMs-anchorMs)*EngineTicksPerMs);
+            if(relativeTick<0||relativeTick>int.MaxValue-1440)continue;
+            if(pitchTicks.Count>0&&relativeTick<pitchTicks[^1])continue;
+            if(pitchTicks.Count>0&&relativeTick==pitchTicks[^1])
+            {
+                pitchValues[^1]=value;
+                continue;
+            }
+            pitchValues.Add(value);
+            pitchTicks.Add(relativeTick);
+        }
+        values=pitchValues.Count>0?pitchValues.ToArray():null;
+        ticks=pitchTicks.Count>0?pitchTicks.ToArray():null;
     }
 
     private static int LanguageId(string? language,VocaloidSinger? singer)

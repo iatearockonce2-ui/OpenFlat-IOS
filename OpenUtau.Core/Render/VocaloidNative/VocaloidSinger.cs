@@ -282,7 +282,7 @@ internal static class VocaloidSingerLoader
             {
                 string name=string.IsNullOrWhiteSpace(manifest.BankName)?Path.GetFileName(dir):manifest.BankName;
                 if(manifest.VoiceTypes.Count>1) name += " ("+voiceType+")";
-                yield return new VocaloidSinger($"vocaloid7/{relative}#{voiceType}",name,dir,USingerType.Vocaloid7,voiceType,manifest.Version,0);
+                yield return new VocaloidSinger($"vocaloid7/{relative}#{voiceType}",name,dir,USingerType.Vocaloid7,voiceType,manifest.Version,0,new[]{0,1,4});
             }
         }
     }

@@ -119,43 +119,135 @@ internal static class VocaloidSingerLoader
             if(File.Exists(Path.Combine(directory,"v6.yaml"))||File.Exists(Path.Combine(directory,"bank.json"))) continue;
             try { if(Directory.GetFiles(directory).Any(path=>Path.GetExtension(path).Equals(".vmanifest",StringComparison.OrdinalIgnoreCase))) continue; }
             catch { continue; }
+
             string[] timbreFiles;
             try { timbreFiles=Directory.GetFiles(directory).Where(path=>Path.GetExtension(path).Equals(".vtb2",StringComparison.OrdinalIgnoreCase)).ToArray(); }
             catch { continue; }
+            string folderName=Path.GetFileName(directory);
+            string characterName=ReadRawV6CharacterName(directory,folderName);
             foreach(string timbrePath in timbreFiles)
             {
                 string stem=Path.GetFileNameWithoutExtension(timbrePath);
-                string pitchPath=Path.Combine(directory,stem+".vpit");
-                if(!File.Exists(pitchPath)) pitchPath=Path.Combine(directory,"VOCALOID6.vpit");
-                string timingPath=Path.Combine(directory,stem+".vtmg");
-                if(!File.Exists(timingPath)) timingPath=Path.Combine(directory,"VOCALOID6.vtmg");
-                if(!File.Exists(pitchPath)||!File.Exists(timingPath)) continue;
+                string? pitchPath=FindRawModelFile(directory,stem+".vpit");
+                string pitchModel=stem;
+                if(pitchPath==null)
+                {
+                    pitchPath=FindRawModelFile(directory,"VOCALOID6.vpit");
+                    pitchModel="VOCALOID6";
+                }
+                string? timingPath=FindRawModelFile(directory,stem+".vtmg");
+                if(timingPath==null) timingPath=FindRawModelFile(directory,"VOCALOID6.vtmg");
+                if(pitchPath==null||timingPath==null)
+                {
+                    Log.Warning("Skipping raw VOCALOID6 model {Model}: matching/shared pitch or timing model is missing",timbrePath);
+                    continue;
+                }
 
                 string identity=Path.GetFullPath(timbrePath)+"|"+stem;
                 string hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..20];
                 string bankId="RAW_"+hash;
                 string package=Path.Combine(packageRoot,hash);
+                string modelDirectory=Path.Combine(package,"Models");
+                string modelTimbre=Path.Combine(modelDirectory,stem+".vtb2");
+                string modelPitch=Path.Combine(modelDirectory,pitchModel+".vpit");
+                string modelTiming=Path.Combine(modelDirectory,stem+".vtmg");
+                string stampPath=Path.Combine(package,"raw-models.stamp");
+                var modelFiles=new[]{timbrePath,pitchPath,timingPath};
+                string stamp=string.Join("\n",modelFiles.Select(path=>
+                {
+                    var info=new FileInfo(path);
+                    return $"{Path.GetFullPath(path)}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
+                }));
+                bool reusable=false;
+                try
+                {
+                    reusable=File.ReadAllText(stampPath)==stamp
+                        &&File.Exists(modelTimbre)&&File.Exists(modelPitch)&&File.Exists(modelTiming)
+                        &&File.Exists(Path.Combine(package,"v6.yaml"))&&File.Exists(Path.Combine(package,"bank.json"));
+                }
+                catch { }
+                if(reusable) continue;
+
                 Directory.CreateDirectory(package);
-                string modelDirectory=Path.GetFullPath(directory);
-                if(modelDirectory.Contains('"')||modelDirectory.Contains('\n')||modelDirectory.Contains('\r')) continue;
-                File.WriteAllText(Path.Combine(package,"v6.yaml"),
-                    $"format_version: 1\nbank_id: {bankId}\nlanguage_id: 0\nmodel_directory: \"{modelDirectory}\"\n",
-                    new UTF8Encoding(false));
+                if(Directory.Exists(modelDirectory)) Directory.Delete(modelDirectory,true);
+                Directory.CreateDirectory(modelDirectory);
+                LinkOrCopyModel(timbrePath,modelTimbre);
+                LinkOrCopyModel(pitchPath,modelPitch);
+                LinkOrCopyModel(timingPath,modelTiming);
+
+                string config=$"format_version: 1\nbank_id: {bankId}\nlanguage_id: 0\nmodel_directory: \"{modelDirectory}\"\n";
+                File.WriteAllText(Path.Combine(package,"v6.yaml"),config,new UTF8Encoding(false));
                 var component=new Dictionary<string,object>{
                     [$"Components\\{bankId}"]=new{
-                        PModelName=Path.GetFileNameWithoutExtension(pitchPath),
+                        PModelName=pitchModel,
                         TModelName=stem,
                         NPIdx=0,
                         Languages=19
                     }
                 };
                 File.WriteAllText(Path.Combine(package,"bank.json"),JsonSerializer.Serialize(component),new UTF8Encoding(false));
-                string display=Path.GetFileName(directory);
+                string display=characterName;
                 if(timbreFiles.Length>1) display+=$" ({stem})";
                 File.WriteAllText(Path.Combine(package,"character.txt"),$"Name={display}\n",new UTF8Encoding(false));
+                CopyRawV6Metadata(directory,package);
+                File.WriteAllText(stampPath,stamp,new UTF8Encoding(false));
             }
         }
         return packageRoot;
+    }
+
+    private static string? FindRawModelFile(string directory,string fileName)
+    {
+        DirectoryInfo? current=new DirectoryInfo(directory);
+        for(int depth=0;current!=null&&depth<6;depth++,current=current.Parent)
+        {
+            string candidate=Path.Combine(current.FullName,fileName);
+            if(File.Exists(candidate)) return candidate;
+        }
+        return null;
+    }
+
+    private static void LinkOrCopyModel(string source,string destination)
+    {
+        try { File.Delete(destination); } catch { }
+        try { File.CreateSymbolicLink(destination,Path.GetFullPath(source)); }
+        catch { File.Copy(source,destination,overwrite:true); }
+    }
+
+    private static string ReadRawV6CharacterName(string directory,string fallback)
+    {
+        try
+        {
+            string character=Path.Combine(directory,"character.txt");
+            if(File.Exists(character))
+                foreach(string line in File.ReadLines(character))
+                    if(line.TrimStart().StartsWith("Name=",StringComparison.OrdinalIgnoreCase))
+                        return line[(line.IndexOf('=')+1)..].Trim();
+        }
+        catch { }
+        try
+        {
+            string yaml=Path.Combine(directory,"character.yaml");
+            if(File.Exists(yaml))
+                foreach(string line in File.ReadLines(yaml))
+                {
+                    string trimmed=line.Trim();
+                    if(trimmed.StartsWith("name:",StringComparison.OrdinalIgnoreCase))
+                        return trimmed[5..].Trim().Trim('"','\'');
+                }
+        }
+        catch { }
+        return fallback;
+    }
+
+    private static void CopyRawV6Metadata(string source,string destination)
+    {
+        foreach(string fileName in new[]{"character.yaml","icon.png","standing.png","banner.png","portrait.png","logo.png"})
+        {
+            string sourcePath=Path.Combine(source,fileName);
+            if(!File.Exists(sourcePath)) continue;
+            try { File.Copy(sourcePath,Path.Combine(destination,fileName),overwrite:true); } catch { }
+        }
     }
 
     private static IEnumerable<string> EnumerateDirectories(string root)

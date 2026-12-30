@@ -117,8 +117,8 @@ internal static class VocaloidSingerLoader
         }
     }
 
-    // Raw VOCALOID6 Model folders are converted to tiny metadata-only packages.
-    // Model weights remain in the user's original folder and are never copied.
+    // Raw VOCALOID6 model folders become small cache packages; model files are
+    // symlinked where possible and copied only when the filesystem requires it.
     private static string MaterializeRawV6Packages(string root)
     {
         string packageRoot=Path.Combine(PathManager.Inst.CachePath,"Vocaloid6Packages");
@@ -180,6 +180,8 @@ internal static class VocaloidSingerLoader
                 if(reusable) continue;
 
                 Directory.CreateDirectory(package);
+                foreach(string metadata in new[]{"character.yaml","icon.png","standing.png","banner.png","portrait.png","logo.png"})
+                    try { File.Delete(Path.Combine(package,metadata)); } catch { }
                 if(Directory.Exists(modelDirectory)) Directory.Delete(modelDirectory,true);
                 Directory.CreateDirectory(modelDirectory);
                 LinkOrCopyModel(timbrePath,modelTimbre);

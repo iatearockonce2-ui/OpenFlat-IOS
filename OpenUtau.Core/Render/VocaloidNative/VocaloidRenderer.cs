@@ -112,7 +112,7 @@ public abstract class VocaloidRendererBase : IRenderer
             .OrderBy(note=>note.StartMs)
             .ThenBy(note=>note.EndMs)
             .ToArray();
-        if(notes.Length==0)throw new InvalidOperationException("The VOCALOID phrase contains no renderable notes.");
+        if(notes.Length==0)return new ScoreBatch(phrase.positionMs,phrase.endMs,Array.Empty<string>());
 
         // The native engines accept monophonic scores. Partition overlapping notes
         // into independent voices, then mix the resulting buffers at one shared origin.
@@ -157,7 +157,6 @@ public abstract class VocaloidRendererBase : IRenderer
             if(nativeNotes.Count>0)
                 scores.Add(JsonSerializer.Serialize(new{tempoBpm=EngineTempoBpm,languageId,notes=nativeNotes}));
         }
-        if(scores.Count==0)throw new InvalidOperationException("The VOCALOID phrase has no notes after native tick conversion.");
         return new ScoreBatch(anchorMs,endMs,scores.ToArray());
     }
 

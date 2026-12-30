@@ -335,10 +335,9 @@ internal static class VocaloidSingerLoader
             }
             using JsonDocument bank=JsonDocument.Parse(File.ReadAllText(Path.Combine(directory,"bank.json")));
             if(string.IsNullOrWhiteSpace(bankId)
-                ||!bank.RootElement.TryGetProperty($"Components\\{bankId}",out JsonElement component)
-                ||!component.TryGetProperty("Languages",out JsonElement languages)
-                ||languages.ValueKind!=JsonValueKind.Number) return new[]{fallback};
-            int mask=languages.GetInt32();
+                ||!bank.RootElement.TryGetProperty($"Components\\{bankId}",out JsonElement component)) return new[]{fallback};
+            int mask=component.TryGetProperty("Languages",out JsonElement languages)
+                &&languages.ValueKind==JsonValueKind.Number?languages.GetInt32():19;
             int[] supported=new[]{0,1,4}.Where(id=>(mask&(1<<id))!=0).ToArray();
             return supported.Length==0?new[]{fallback}:supported;
         }

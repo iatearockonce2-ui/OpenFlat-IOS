@@ -117,7 +117,7 @@ internal static class VocaloidSingerLoader
         foreach(string directory in EnumerateDirectories(root))
         {
             if(File.Exists(Path.Combine(directory,"v6.yaml"))||File.Exists(Path.Combine(directory,"bank.json"))) continue;
-            try { if(Directory.EnumerateFiles(directory,"*.vmanifest",SearchOption.TopDirectoryOnly).Any()) continue; }
+            try { if(Directory.GetFiles(directory).Any(path=>Path.GetExtension(path).Equals(".vmanifest",StringComparison.OrdinalIgnoreCase))) continue; }
             catch { continue; }
             string[] timbreFiles;
             try { timbreFiles=Directory.GetFiles(directory).Where(path=>Path.GetExtension(path).Equals(".vtb2",StringComparison.OrdinalIgnoreCase)).ToArray(); }
@@ -196,7 +196,7 @@ internal static class VocaloidSingerLoader
         while(pending.Count>0&&visited++<10000)
         {
             var (dir,depth)=pending.Pop(); if(depth>8) continue;
-            string[] files; try { files=Directory.GetFiles(dir,"*.vmanifest",SearchOption.TopDirectoryOnly); } catch { files=Array.Empty<string>(); }
+            string[] files; try { files=Directory.GetFiles(dir).Where(path=>Path.GetExtension(path).Equals(".vmanifest",StringComparison.OrdinalIgnoreCase)).ToArray(); } catch { files=Array.Empty<string>(); }
             foreach(string file in files) yield return file;
             if(depth==8) continue;
             string[] children; try { children=Directory.GetDirectories(dir); } catch { continue; }

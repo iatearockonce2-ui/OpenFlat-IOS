@@ -16,8 +16,8 @@ public abstract class VocaloidRendererBase : IRenderer
     private const double PrerollMs=500;
     private const double EngineTempoBpm=120;
     private const double EngineTicksPerMs=EngineTempoBpm*480.0/60000.0;
-    private static readonly ConcurrentDictionary<ulong,RenderPitchResult> pitchCache=new();
-    private static readonly ConcurrentQueue<(ulong Hash,RenderPitchResult Value)> pitchCacheOrder=new();
+    private static readonly ConcurrentDictionary<(USingerType SingerType,ulong Hash),RenderPitchResult> pitchCache=new();
+    private static readonly ConcurrentQueue<((USingerType SingerType,ulong Hash) Key,RenderPitchResult Value)> pitchCacheOrder=new();
     private const int PitchCacheLimit=128;
 
     private sealed record ScoreNote(double StartMs,double EndMs,int Pitch,string Lyric);
@@ -106,7 +106,7 @@ public abstract class VocaloidRendererBase : IRenderer
         if(rendered.Count>0)
         {
             var melody=rendered[0];
-            StorePitch(phrase.hash,MakePitch(phrase,batch.AnchorMs,melody.Pitches,melody.PitchFrameMs));
+            StorePitch((SingerType,phrase.hash),MakePitch(phrase,batch.AnchorMs,melody.Pitches,melody.PitchFrameMs));
         }
         result.estimatedLengthMs=result.samples.Length*1000.0/SampleRate;
         progress.Complete(phrase.phones.Length,$"Track {trackNo+1}: {RendererName}");
@@ -249,21 +249,21 @@ public abstract class VocaloidRendererBase : IRenderer
         };
     }
 
-    private static void StorePitch(ulong hash,RenderPitchResult value)
+    private static void StorePitch((USingerType SingerType,ulong Hash) key,RenderPitchResult value)
     {
-        if(pitchCache.TryAdd(hash,value))
-            pitchCacheOrder.Enqueue((hash,value));
+        if(pitchCache.TryAdd(key,value))
+            pitchCacheOrder.Enqueue((key,value));
         else
-            pitchCache[hash]=value;
+            pitchCache[key]=value;
         while(pitchCache.Count>PitchCacheLimit&&pitchCacheOrder.TryDequeue(out var old))
         {
-            if(pitchCache.TryGetValue(old.Hash,out var current)&&ReferenceEquals(current,old.Value))
-                pitchCache.TryRemove(old.Hash,out _);
+            if(pitchCache.TryGetValue(old.Key,out var current)&&ReferenceEquals(current,old.Value))
+                pitchCache.TryRemove(old.Key,out _);
         }
     }
 
     public RenderPitchResult LoadRenderedPitch(RenderPhrase phrase)
-        =>pitchCache.TryGetValue(phrase.hash,out var pitch)?pitch:null;
+        =>pitchCache.TryGetValue((SingerType,phrase.hash),out var pitch)?pitch:null;
 
     public UExpressionDescriptor[] GetSuggestedExpressions(USinger singer,URenderSettings renderSettings)
         =>Array.Empty<UExpressionDescriptor>();

@@ -26,20 +26,26 @@ after reviewing the upstream diff and third-party notices. Clone with
 - OpenFlat's existing `IRenderer`, singer/plugin registry, project model,
   and iOS app remain the host integration points.
 
-## Required work before enabling native builds
+## Implementation status and remaining work
 
-1. Add a reproducible iOS arm64 build target for OpenV7 and link its static
-   archive through the existing `NativeBuild.targets` pipeline. The C# P/Invoke
-   boundary must resolve symbols from the iOS app image and match the C ABI.
-2. Fix and test the OpenV7 large-stack allocation noted in
-   `native/rynthvx/docs/VOCALOID7_SPIKE.md` before rendering on iOS worker
-   threads.
-3. Add a Rust static-library/C ABI boundary for V6, or a supported Rust
-   interop strategy, and integrate it with the same iOS native build.
-4. Implement OpenFlat singer discovery, voice metadata, phonemization, score
-   conversion, phrase rendering, cancellation, and audio result handling
-   through its existing renderer architecture.
-5. Add tests with synthetic fixtures and user-supplied voicebanks; verify
+1. **Native archive build paths are in place:** OpenV7 is compiled from C++20
+   sources with Xcode's iPhoneOS SDK; the V6 bridge is compiled as a Rust
+   `staticlib` for `aarch64-apple-ios`. Both archives are added to the existing
+   iOS `NativeReference` pipeline. The managed P/Invoke wrappers resolve
+   symbols from the app image. These build paths have not yet been run on a
+   macOS/Xcode builder.
+2. The V6 bridge accepts score JSON with explicit phoneme strings so OpenFlat
+   can use its own phonemizers. The underlying V6 crate still contains its
+   G2P dependency; licensing and the exact distribution strategy remain open.
+3. The VOCALOID7 spike document describes a large-stack risk, but the pinned
+   `vocoder.cpp` currently stores `sides_` in a `std::vector` and resizes it
+   on the heap. The old warning appears stale; retain a runtime stress test
+   to confirm worker-thread stack usage on an actual iOS device.
+4. Implement OpenFlat singer discovery, voice metadata, and registration for
+   V6 and V7 through its existing singer/plugin architecture.
+5. Connect score conversion, phonemization, phrase rendering, cancellation,
+   and returned audio/pitch data to OpenFlat's existing renderer pipeline.
+6. Add tests with synthetic fixtures and user-supplied voicebanks; verify
    silence handling, phrase boundaries, pitch alignment, memory ownership,
    and repeated render cleanup.
 
@@ -60,7 +66,7 @@ vendored engines or their assets.
 
 ## Status
 
-The existing managed V7 interop scaffold is not connected to a native archive
-or the OpenFlat render pipeline. Adding this submodule establishes a pinned,
-reviewable source dependency only; it does not claim that either engine builds,
-loads a voicebank, or renders on iOS yet.
+Both native archives now have initial iOS build definitions, and managed C#
+interop wrappers exist for V6 and V7. Neither wrapper is connected to
+OpenFlat's render pipeline yet. No macOS/Xcode build, voicebank load, audio
+render, or device playback has been verified.

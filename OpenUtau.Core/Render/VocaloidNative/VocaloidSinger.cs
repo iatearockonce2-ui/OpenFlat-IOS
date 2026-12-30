@@ -135,15 +135,15 @@ internal static class VocaloidSingerLoader
             foreach(string timbrePath in timbreFiles)
             {
                 string stem=Path.GetFileNameWithoutExtension(timbrePath);
-                string? pitchPath=FindRawModelFile(directory,stem+".vpit");
+                string? pitchPath=FindRawModelFile(directory,root,stem+".vpit");
                 string pitchModel=stem;
                 if(pitchPath==null)
                 {
-                    pitchPath=FindRawModelFile(directory,"VOCALOID6.vpit");
+                    pitchPath=FindRawModelFile(directory,root,"VOCALOID6.vpit");
                     pitchModel="VOCALOID6";
                 }
-                string? timingPath=FindRawModelFile(directory,stem+".vtmg");
-                if(timingPath==null) timingPath=FindRawModelFile(directory,"VOCALOID6.vtmg");
+                string? timingPath=FindRawModelFile(directory,root,stem+".vtmg");
+                if(timingPath==null) timingPath=FindRawModelFile(directory,root,"VOCALOID6.vtmg");
                 if(pitchPath==null||timingPath==null)
                 {
                     Log.Warning("Skipping raw VOCALOID6 model {Model}: matching/shared pitch or timing model is missing",timbrePath);
@@ -227,13 +227,18 @@ internal static class VocaloidSingerLoader
         return false;
     }
 
-    private static string? FindRawModelFile(string directory,string fileName)
+    private static string? FindRawModelFile(string directory,string root,string fileName)
     {
-        DirectoryInfo? current=new DirectoryInfo(directory);
-        for(int depth=0;current!=null&&depth<6;depth++,current=current.Parent)
+        string rootFull=Path.GetFullPath(root);
+        DirectoryInfo? current=new DirectoryInfo(Path.GetFullPath(directory));
+        for(int depth=0;current!=null&&depth<9;depth++,current=current.Parent)
         {
+            string relative=Path.GetRelativePath(rootFull,current.FullName);
+            if(relative==".."||relative.StartsWith(".."+Path.DirectorySeparatorChar,StringComparison.Ordinal)
+                ||Path.IsPathRooted(relative)) break;
             string candidate=Path.Combine(current.FullName,fileName);
             if(File.Exists(candidate)) return candidate;
+            if(string.Equals(current.FullName,rootFull,OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal)) break;
         }
         return null;
     }

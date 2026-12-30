@@ -20,6 +20,7 @@ internal sealed class VocaloidSinger : USinger, IDisposable
     private readonly object sessionLock = new();
     private Vocaloid6Native.VoiceHandle? v6;
     private Vocaloid7Native.VoiceHandle? v7;
+    private int v7LanguageId;
 
     internal VocaloidSinger(string id, string name, string location, USingerType singerType,
         string voiceType, string version, int languageId, int[]? supportedLanguages=null)
@@ -56,16 +57,30 @@ internal sealed class VocaloidSinger : USinger, IDisposable
         if (!OperatingSystem.IsIOS())
             throw new PlatformNotSupportedException("Native VOCALOID rendering is available in the iOS app build.");
         if (singerType == USingerType.Vocaloid6) v6=Vocaloid6Native.OpenVoice(location);
-        else v7=Vocaloid7Native.OpenVoice(location, string.IsNullOrWhiteSpace(voiceType)?null:voiceType, -1, languageId);
+        else
+        {
+            v7=Vocaloid7Native.OpenVoice(location, string.IsNullOrWhiteSpace(voiceType)?null:voiceType, -1, languageId);
+            v7LanguageId=languageId;
+        }
         loaded=true;
     }
     internal Vocaloid6RenderResult RenderV6(string score)
     {
         lock(sessionLock) { if(v6==null||v6.IsClosed||v6.IsInvalid) OpenNoLock(); return Vocaloid6Native.RenderScore(v6!,score); }
     }
-    internal Vocaloid7RenderResult RenderV7(string score)
+    internal Vocaloid7RenderResult RenderV7(string score,int nativeLanguage)
     {
-        lock(sessionLock) { if(v7==null||v7.IsClosed||v7.IsInvalid) OpenNoLock(); return Vocaloid7Native.RenderScore(v7!,score,PathManager.Inst.DependencyPath); }
+        lock(sessionLock)
+        {
+            if(!Loaded) OpenNoLock();
+            if(v7==null||v7.IsClosed||v7.IsInvalid||v7LanguageId!=nativeLanguage)
+            {
+                v7?.Dispose();
+                v7=Vocaloid7Native.OpenVoice(location,string.IsNullOrWhiteSpace(voiceType)?null:voiceType,-1,nativeLanguage);
+                v7LanguageId=nativeLanguage;
+            }
+            return Vocaloid7Native.RenderScore(v7!,score,PathManager.Inst.DependencyPath);
+        }
     }
     private void CloseNoLock()
     {

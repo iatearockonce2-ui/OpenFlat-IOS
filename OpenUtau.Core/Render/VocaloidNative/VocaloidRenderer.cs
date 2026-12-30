@@ -63,7 +63,7 @@ public abstract class VocaloidRendererBase : IRenderer
         if(frameMs<=0)frameMs=5;
         var ticks=new float[pitches.Length];
         for(int i=0;i<pitches.Length;i++) ticks[i]=phrase.timeAxis.MsPosToTickPos(phrase.positionMs-PrerollMs+i*frameMs)-phrase.position;
-        return new RenderPitchResult{ticks=ticks,tones=pitches};
+        return new RenderPitchResult{ticks=ticks,tones=pitches,voiced=pitches.Select(p=>p>=0).ToArray()};
     }
     public RenderPitchResult LoadRenderedPitch(RenderPhrase phrase)=>pitchCache.TryGetValue(phrase.hash,out var p)?p:null;
     public UExpressionDescriptor[] GetSuggestedExpressions(USinger singer,URenderSettings renderSettings)=>Array.Empty<UExpressionDescriptor>();

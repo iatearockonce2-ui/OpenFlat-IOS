@@ -5,6 +5,7 @@ use std::{
     ptr,
 };
 
+use freeloid_engine_api::VoiceProviderProgress;
 use freeloid_engine_v6::{scan_voice_choices, ScoreNote, V6Engine};
 use serde::{Deserialize, Serialize};
 
@@ -118,7 +119,7 @@ pub unsafe extern "C" fn vocaloid6_scan(
     }
     let scanned = catch_unwind(AssertUnwindSafe(|| -> std::result::Result<String, String> {
         let root = unsafe { read_c_string(root, "VOCALOID6 scan root")? };
-        let mut progress = |_event| {};
+        let mut progress = |_event: VoiceProviderProgress| {};
         let result = scan_voice_choices(Path::new(&root), &mut progress)?;
         let voices: Vec<serde_json::Value> = result.voices.into_iter().map(|voice| {
             serde_json::json!({

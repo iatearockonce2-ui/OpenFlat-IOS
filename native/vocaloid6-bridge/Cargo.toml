@@ -9,6 +9,7 @@ name = "vocaloid6_bridge"
 crate-type = ["staticlib"]
 
 [dependencies]
+freeloid-engine-api = { path = "../rynthvx/native/freeloid/engine-api" }
 freeloid-engine-v6 = { path = "../rynthvx/native/freeloid/engines/v6" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
+using Serilog;
 
 namespace OpenUtau.Core.Render.VocaloidNative;
 
@@ -81,8 +82,10 @@ internal static class VocaloidSingerLoader
         foreach(string root in PathManager.Inst.SingersPaths)
         {
             if(!Directory.Exists(root)) continue;
-            try { found.AddRange(ScanV6(root)); } catch { }
-            try { found.AddRange(ScanV7(root)); } catch { }
+            try { found.AddRange(ScanV6(root)); }
+            catch (Exception exception) { Log.Warning(exception,"Failed to scan VOCALOID6 voicebanks under {Root}",root); }
+            try { found.AddRange(ScanV7(root)); }
+            catch (Exception exception) { Log.Warning(exception,"Failed to scan VOCALOID7 voicebanks under {Root}",root); }
         }
         return found;
     }

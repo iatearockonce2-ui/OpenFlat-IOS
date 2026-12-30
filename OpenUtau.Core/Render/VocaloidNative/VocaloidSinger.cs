@@ -125,9 +125,7 @@ internal static class VocaloidSingerLoader
         Directory.CreateDirectory(packageRoot);
         foreach(string directory in EnumerateDirectories(root))
         {
-            if(File.Exists(Path.Combine(directory,"v6.yaml"))||File.Exists(Path.Combine(directory,"bank.json"))) continue;
-            try { if(Directory.GetFiles(directory).Any(path=>Path.GetExtension(path).Equals(".vmanifest",StringComparison.OrdinalIgnoreCase))) continue; }
-            catch { continue; }
+            if(HasNativeBankAncestor(directory,root)) continue;
 
             string[] timbreFiles;
             try { timbreFiles=Directory.GetFiles(directory).Where(path=>Path.GetExtension(path).Equals(".vtb2",StringComparison.OrdinalIgnoreCase)).ToArray(); }
@@ -207,6 +205,26 @@ internal static class VocaloidSingerLoader
             }
         }
         return packageRoot;
+    }
+
+    private static bool HasNativeBankAncestor(string directory,string root)
+    {
+        string rootFull=Path.GetFullPath(root);
+        DirectoryInfo? current=new DirectoryInfo(directory);
+        while(current!=null)
+        {
+            if(File.Exists(Path.Combine(current.FullName,"v6.yaml"))
+                ||File.Exists(Path.Combine(current.FullName,"bank.json"))) return true;
+            try
+            {
+                if(Directory.GetFiles(current.FullName).Any(path=>Path.GetExtension(path).Equals(".vmanifest",StringComparison.OrdinalIgnoreCase)))
+                    return true;
+            }
+            catch { }
+            if(Path.GetFullPath(current.FullName)==rootFull) break;
+            current=current.Parent;
+        }
+        return false;
     }
 
     private static string? FindRawModelFile(string directory,string fileName)

@@ -27,6 +27,7 @@ public abstract class VocaloidRendererBase : IRenderer
     public bool SupportsRenderPitch=>true;
     public bool SupportsPhonemeEnvelope=>false;
     public bool SupportsExpression(UExpressionDescriptor descriptor)=>false;
+    public (double HeadMs,double TailMs) PhrasePadding(USinger singer,IEnumerable<UPhoneme> phonemes)=>(PrerollMs,1500);
 
     public RenderResult Layout(RenderPhrase phrase)
     {

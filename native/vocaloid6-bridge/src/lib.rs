@@ -116,7 +116,7 @@ pub unsafe extern "C" fn vocaloid6_scan(
     if !error.is_null() {
         unsafe { *error = ptr::null_mut(); }
     }
-    let scanned = catch_unwind(AssertUnwindSafe(|| -> Result<String, String> {
+    let scanned = catch_unwind(AssertUnwindSafe(|| -> std::result::Result<String, String> {
         let root = unsafe { read_c_string(root, "VOCALOID6 scan root")? };
         let mut progress = |_event| {};
         let result = scan_voice_choices(Path::new(&root), &mut progress)?;

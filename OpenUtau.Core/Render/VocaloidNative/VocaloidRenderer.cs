@@ -128,7 +128,7 @@ public abstract class VocaloidRendererBase : IRenderer
 
         double anchorMs=notes[0].StartMs;
         double endMs=notes.Max(note=>note.EndMs);
-        int languageId=LanguageId(phrase.phonemizerLanguage,singer?.NativeLanguageId??0);
+        int languageId=LanguageId(phrase.phonemizerLanguage,singer);
         var scores=new List<string>();
         foreach(List<ScoreNote> lane in lanes)
         {
@@ -160,14 +160,17 @@ public abstract class VocaloidRendererBase : IRenderer
         return new ScoreBatch(anchorMs,endMs,scores.ToArray());
     }
 
-    private static int LanguageId(string? language,int fallback)
+    private static int LanguageId(string? language,VocaloidSinger? singer)
     {
+        int fallback=singer?.NativeLanguageId??0;
         if(string.IsNullOrWhiteSpace(language))return fallback;
         string value=language.Trim().ToLowerInvariant();
-        if(value.Contains("english")||value=="en")return 1;
-        if(value.Contains("chinese")||value.Contains("mandarin")||value=="zh"||value=="zh-cn")return 4;
-        if(value.Contains("japanese")||value=="ja"||value=="jp")return 0;
-        return fallback;
+        int requested;
+        if(value.Contains("english")||value=="en")requested=1;
+        else if(value.Contains("chinese")||value.Contains("mandarin")||value=="zh"||value=="zh-cn")requested=4;
+        else if(value.Contains("japanese")||value=="ja"||value=="jp")requested=0;
+        else return fallback;
+        return singer==null||singer.SupportsLanguage(requested)?requested:fallback;
     }
 
     private static RenderPitchResult MakePitch(RenderPhrase phrase,double anchorMs,float[] pitches,double frameMs)

@@ -11,9 +11,19 @@ namespace OpenUtauMobile.Services.SingerPlugins
     internal static class BuiltinSingerMaintenance
     {
         /// <summary>类型和实例均由 Core 提供时才允许内置目录卸载。</summary>
-        internal static bool CanUninstall(USinger singer) => singer.GetType().Assembly == typeof(USinger).Assembly &&
-            SingerPluginService.Registry.Snapshot.TypesByBridge.TryGetValue(singer.SingerType, out RegisteredSingerType? type) &&
-            type.PluginId == "opum.builtin";
+        internal static bool CanUninstall(USinger singer)
+        {
+            if (singer.GetType().Assembly != typeof(USinger).Assembly
+                || !SingerPluginService.Registry.Snapshot.TypesByBridge.TryGetValue(singer.SingerType, out RegisteredSingerType? type)
+                || type.PluginId != "opum.builtin") return false;
+
+            // Generated raw-model V6 packages live in CachePath and are rebuilt
+            // from the user's original model folder on the next singer scan.
+            string path = Path.GetFullPath(singer.Location);
+            string cache = Path.TrimEndingDirectorySeparator(Path.GetFullPath(PathManager.Inst.CachePath));
+            return !path.StartsWith(cache + Path.DirectorySeparatorChar,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        }
 
         internal static async Task UninstallAsync(USinger singer)
         {

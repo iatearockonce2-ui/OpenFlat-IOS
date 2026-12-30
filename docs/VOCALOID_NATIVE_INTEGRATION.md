@@ -37,9 +37,11 @@ after reviewing the upstream diff and third-party notices. Clone with
    confirmed successful.
 2. **Singer discovery and registration are implemented:** the core now has
    separate VOCALOID6 and VOCALOID7 singer types. V6 discovery finds RynthVX
-   packages (`v6.yaml` + `bank.json`) and materializes metadata-only packages
-   for raw V6 model folders; the large model files stay in their original
-   user-selected folder. V7 discovery reads `.vmanifest` files and creates
+   packages (`v6.yaml` + `bank.json`) and materializes small packages for raw
+   V6 model folders. Model files are symlinked into the cache where supported,
+   with a copy fallback; shared `VOCALOID6.vpit` / `.vtmg` files can be found
+   in parent model folders. The original bank folder is never modified. V7
+   discovery reads `.vmanifest` files and creates
    one catalog entry per voice type. The singer manager now has a folder-import
    action for adding voicebank directories to the existing singers folder.
 3. **Initial phrase renderers are connected:** both renderers convert OpenFlat

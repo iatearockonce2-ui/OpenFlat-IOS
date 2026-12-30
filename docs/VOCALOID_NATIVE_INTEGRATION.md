@@ -64,6 +64,25 @@ after reviewing the upstream diff and third-party notices. Clone with
    verify score mapping, rests, phrase boundaries, tempo changes, pitch
    alignment, memory ownership, repeated render cleanup, and device playback.
 
+## Adding voicebanks in the iOS app
+
+1. Open Singer Management and choose **VOCALOID 6 / 7 Voicebank Folder**.
+2. Select the extracted folder containing the bank(s). The folder is moved into
+   OpenFlat's singers directory when possible, or copied when it is on another
+   volume.
+3. VOCALOID7 banks are detected from their `.vmanifest` files. Each manifest
+   voice type appears as a separate singer.
+4. VOCALOID6 packages with `v6.yaml` and `bank.json` are detected directly.
+   Raw V6 model folders are also indexed by creating small metadata packages
+   in the app cache; the original `.vtb2`, `.vpit`, and `.vtmg` files stay
+   where the user placed them.
+5. To use VOCALOID7 English lyrics, place the user-supplied
+   `G2PAManager_ENG.dll` in the app's `Dependencies` folder. Japanese and
+   Chinese use the engine's built-in frontends.
+
+The importer does not download, bundle, or redistribute voicebanks or Yamaha
+model resources. Keep the original model directory intact after importing.
+
 ## Third-party licensing gate
 
 The RynthVX root project is MIT, but that does not automatically relicense

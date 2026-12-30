@@ -1,0 +1,20 @@
+name: VOCALOID native iOS integration check
+
+on:
+  push:
+    branches:
+      - feature/vocaloid6-7-ios
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios-arm64:
+    name: Build native VOCALOID engines for iOS ARM64
+    uses: ./.github/workflows/build-ios.yml
+    with:
+      version: 0.0.0
+      build_number: ${{ github.run_number }}
+      source_sha: ${{ github.sha }}
+      action_run_id: ${{ github.run_id }}

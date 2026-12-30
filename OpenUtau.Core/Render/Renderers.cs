@@ -31,6 +31,8 @@ namespace OpenUtau.Core.Render {
         public const string NEUTRINO = "NEUTRINO";
         public const string SYNTHV = "SYNTHV";
         public const string RVC = "amucn.rvcvoice:render";
+        public const string VOCALOID6 = "VOCALOID6";
+        public const string VOCALOID7 = "VOCALOID7";
 
         static readonly string[] classicRenderers = new[] { WORLDLINE_R, WORLDLINE_R11, WORLDLINE_R2, CLASSIC };
         static readonly string[] enunuRenderers = new[] { ENUNU };
@@ -40,6 +42,8 @@ namespace OpenUtau.Core.Render {
         static readonly string[] neutrinoRenderers = new[] { NEUTRINO };
         static readonly string[] synthVRenderers = new[] { SYNTHV };
         static readonly string[] rvcRenderers = new[] { RVC };
+        static readonly string[] vocaloid6Renderers = new[] { VOCALOID6 };
+        static readonly string[] vocaloid7Renderers = new[] { VOCALOID7 };
         static readonly string[] noRenderers = new string[0];
         static readonly HashSet<string> builtinRendererNames = new HashSet<string> {
             CLASSIC,
@@ -53,6 +57,8 @@ namespace OpenUtau.Core.Render {
             NEUTRINO,
             SYNTHV,
             RVC,
+            VOCALOID6,
+            VOCALOID7,
         };
 
         sealed class RendererFactory {
@@ -103,6 +109,10 @@ namespace OpenUtau.Core.Render {
                     return synthVRenderers;
                 case USingerType.Rvc:
                     return rvcRenderers;
+                case USingerType.Vocaloid6:
+                    return vocaloid6Renderers;
+                case USingerType.Vocaloid7:
+                    return vocaloid7Renderers;
                 default:
                     return noRenderers;
             }
@@ -157,6 +167,10 @@ namespace OpenUtau.Core.Render {
                 return new SynthV.SynthVRenderer();
             } else if (renderer == RVC) {
                 return new RvcVoice.RvcVoiceRenderer();
+            } else if (renderer == VOCALOID6) {
+                return new VocaloidNative.Vocaloid6Renderer();
+            } else if (renderer == VOCALOID7) {
+                return new VocaloidNative.Vocaloid7Renderer();
             }
             return TryCreateExternalRenderer(renderer);
         }

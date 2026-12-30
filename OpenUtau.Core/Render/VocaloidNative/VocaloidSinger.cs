@@ -114,7 +114,8 @@ internal static class VocaloidSingerLoader
         foreach(string directory in EnumerateDirectories(root))
         {
             if(File.Exists(Path.Combine(directory,"v6.yaml"))||File.Exists(Path.Combine(directory,"bank.json"))) continue;
-            if(Directory.EnumerateFiles(directory,"*.vmanifest",SearchOption.TopDirectoryOnly).Any()) continue;
+            try { if(Directory.EnumerateFiles(directory,"*.vmanifest",SearchOption.TopDirectoryOnly).Any()) continue; }
+            catch { continue; }
             string[] timbreFiles;
             try { timbreFiles=Directory.GetFiles(directory).Where(path=>Path.GetExtension(path).Equals(".vtb2",StringComparison.OrdinalIgnoreCase)).ToArray(); }
             catch { continue; }

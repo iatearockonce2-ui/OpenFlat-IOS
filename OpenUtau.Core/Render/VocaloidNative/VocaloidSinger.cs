@@ -16,15 +16,17 @@ internal sealed class VocaloidSinger : USinger, IDisposable
     private readonly string id, name, location, voiceType, version;
     private readonly USingerType singerType;
     private readonly int languageId;
+    private readonly int[] supportedLanguages;
     private readonly object sessionLock = new();
     private Vocaloid6Native.VoiceHandle? v6;
     private Vocaloid7Native.VoiceHandle? v7;
 
     internal VocaloidSinger(string id, string name, string location, USingerType singerType,
-        string voiceType, string version, int languageId)
+        string voiceType, string version, int languageId, int[]? supportedLanguages=null)
     {
         this.id=id; this.name=name; this.location=location; this.singerType=singerType;
         this.voiceType=voiceType; this.version=version; this.languageId=languageId;
+        this.supportedLanguages=supportedLanguages??new[]{languageId};
         found=true;
     }
 
@@ -39,6 +41,7 @@ internal sealed class VocaloidSinger : USinger, IDisposable
     public override IList<string> Errors => Array.Empty<string>();
     public override IList<USubbank> Subbanks => Array.Empty<USubbank>();
     internal int NativeLanguageId => languageId;
+    internal bool SupportsLanguage(int id)=>supportedLanguages.Contains(id);
 
     public override void EnsureLoaded()
     {
@@ -103,7 +106,8 @@ internal static class VocaloidSingerLoader
                 if(string.IsNullOrWhiteSpace(path)||!Directory.Exists(path)) continue;
                 string name=GetString(voice,"name");
                 if(string.IsNullOrWhiteSpace(name)) name=Path.GetFileName(path);
-                yield return new VocaloidSinger($"vocaloid6/{Relative(scanRoot,path)}",name,path,USingerType.Vocaloid6,"","6",ReadV6Language(path));
+                int language=ReadV6Language(path);
+            yield return new VocaloidSinger($"vocaloid6/{Relative(scanRoot,path)}",name,path,USingerType.Vocaloid6,"","6",language,ReadV6Languages(path,language));
             }
         }
     }
@@ -319,6 +323,28 @@ internal static class VocaloidSingerLoader
         try { foreach(string line in File.ReadLines(Path.Combine(dir,"v6.yaml"))) { var p=line.Split(':',2); if(p.Length==2&&p[0].Trim()=="language_id"&&int.TryParse(p[1].Trim(),out int id)&&id is 0 or 1 or 4)return id; } } catch { }
         return 0;
     }
+    private static int[] ReadV6Languages(string directory,int fallback)
+    {
+        try
+        {
+            string bankId=string.Empty;
+            foreach(string line in File.ReadLines(Path.Combine(directory,"v6.yaml")))
+            {
+                string[] parts=line.Split(':',2);
+                if(parts.Length==2&&parts[0].Trim()=="bank_id") bankId=parts[1].Trim().Trim('"','\\'');
+            }
+            using JsonDocument bank=JsonDocument.Parse(File.ReadAllText(Path.Combine(directory,"bank.json")));
+            if(string.IsNullOrWhiteSpace(bankId)
+                ||!bank.RootElement.TryGetProperty($"Components\\\\{bankId}",out JsonElement component)
+                ||!component.TryGetProperty("Languages",out JsonElement languages)
+                ||languages.ValueKind!=JsonValueKind.Number) return new[]{fallback};
+            int mask=languages.GetInt32();
+            int[] supported=new[]{0,1,4}.Where(id=>(mask&(1<<id))!=0).ToArray();
+            return supported.Length==0?new[]{fallback}:supported;
+        }
+        catch { return new[]{fallback}; }
+    }
+
     private static string GetString(JsonElement e,string p)=>e.TryGetProperty(p,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()??"": "";
     private static string Relative(string root,string path)=>Path.GetRelativePath(root,path).Replace(Path.DirectorySeparatorChar,'/').Replace(Path.AltDirectorySeparatorChar,'/');
 }

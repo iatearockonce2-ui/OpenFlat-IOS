@@ -46,8 +46,8 @@ public abstract class VocaloidRendererBase : IRenderer
     public async Task<RenderResult> Render(RenderPhrase phrase,Progress progress,int trackNo,
         CancellationTokenSource cancellation,bool isPreRender=false,RenderPhraseEvents? renderEvents=null)
     {
-        if(phrase.singer is not VocaloidSinger singer)
-            throw new InvalidOperationException($"{RendererName} requires a native VOCALOID singer.");
+        if(phrase.singer is not VocaloidSinger singer||singer.SingerType!=SingerType)
+            throw new InvalidOperationException($"{RendererName} requires a matching native VOCALOID singer.");
         ScoreBatch batch=CreateScores(phrase,singer);
         var result=new RenderResult
         {

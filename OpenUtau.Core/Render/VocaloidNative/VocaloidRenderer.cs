@@ -183,7 +183,7 @@ public abstract class VocaloidRendererBase : IRenderer
         {
             ticks=ticks,
             tones=pitches,
-            voiced=pitches.Select(p=>p>0).ToArray()
+            voiced=pitches.Select(p=>p>=0).ToArray()
         };
     }
 

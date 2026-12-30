@@ -251,11 +251,10 @@ public abstract class VocaloidRendererBase : IRenderer
 
     private static void StorePitch((USingerType SingerType,ulong Hash) key,RenderPitchResult value)
     {
-        if(pitchCache.TryAdd(key,value))
-            pitchCacheOrder.Enqueue((key,value));
-        else
-            pitchCache[key]=value;
-        while(pitchCache.Count>PitchCacheLimit&&pitchCacheOrder.TryDequeue(out var old))
+        pitchCache[key]=value;
+        pitchCacheOrder.Enqueue((key,value));
+        while((pitchCache.Count>PitchCacheLimit||pitchCacheOrder.Count>PitchCacheLimit*2)
+            &&pitchCacheOrder.TryDequeue(out var old))
         {
             if(pitchCache.TryGetValue(old.Key,out var current)&&ReferenceEquals(current,old.Value))
                 pitchCache.TryRemove(old.Key,out _);

@@ -45,6 +45,23 @@ internal static class Vocaloid6Native
     [DllImport(Library, EntryPoint = "vocaloid6_free", CallingConvention = CallingConvention.Cdecl)]
     private static extern void Free(IntPtr pointer);
 
+    [DllImport(Library, EntryPoint = "vocaloid6_scan", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr Scan(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string root,
+        out IntPtr error);
+
+    internal static string ScanVoices(string root)
+    {
+        IntPtr json = Scan(root, out IntPtr error);
+        if (json == IntPtr.Zero)
+        {
+            throw TakeError(error, "VOCALOID6 voicebanks could not be scanned.");
+        }
+        ReleaseError(error);
+        try { return Marshal.PtrToStringUTF8(json) ?? "{\"voices\":[],\"warnings\":[]}"; }
+        finally { Free(json); }
+    }
+
     [DllImport(Library, EntryPoint = "vocaloid6_open", CallingConvention = CallingConvention.Cdecl)]
     private static extern VoiceHandle Open(
         [MarshalAs(UnmanagedType.LPUTF8Str)] string directory,

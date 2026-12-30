@@ -4,6 +4,13 @@ using Microsoft.Win32.SafeHandles;
 
 namespace OpenUtau.Core.Render.VocaloidNative;
 
+internal sealed record Vocaloid7RenderResult(
+    float[] Samples,
+    float[] Pitches,
+    double PitchFrameMs,
+    string PhonemesJson,
+    string PositionsJson);
+
 /// <summary>
 /// Managed ownership boundary for the native VOCALOID 7 engine ABI.
 /// The native archive is linked by the iOS app; no engine is loaded until a
@@ -55,6 +62,9 @@ internal static class Vocaloid7Native
     [DllImport(Library, EntryPoint = "openv7_close", CallingConvention = CallingConvention.Cdecl)]
     private static extern void Close(IntPtr voice);
 
+    [DllImport(Library, EntryPoint = "openv7_speakers_json", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr SpeakersJson(VoiceHandle voice);
+
     [DllImport(Library, EntryPoint = "openv7_render", CallingConvention = CallingConvention.Cdecl)]
     private static extern int Render(
         VoiceHandle voice,
@@ -101,23 +111,79 @@ internal static class Vocaloid7Native
         return voice;
     }
 
-    internal static NativeRender RenderScore(
+    internal static string ReadSpeakers(VoiceHandle voice)
+    {
+        IntPtr json = SpeakersJson(voice);
+        if (json == IntPtr.Zero)
+        {
+            throw new InvalidOperationException("The voicebank speaker list could not be read.");
+        }
+        try
+        {
+            return Marshal.PtrToStringUTF8(json) ?? "[]";
+        }
+        finally
+        {
+            Free(json);
+        }
+    }
+
+    internal static Vocaloid7RenderResult RenderScore(
         VoiceHandle voice,
         string scoreJson,
         string? nativeDirectory = null)
     {
-        NativeRender result = default;
+        NativeRender native = default;
         IntPtr error;
-        if (Render(voice, scoreJson, nativeDirectory, ref result, out error) == 0)
+        try
         {
-            RenderFree(ref result);
-            throw TakeError(error, "The score could not be rendered.");
+            if (Render(voice, scoreJson, nativeDirectory, ref native, out error) == 0)
+            {
+                throw TakeError(error, "The score could not be rendered.");
+            }
+            ReleaseError(error);
+
+            int sampleCount = CheckedLength(native.SampleCount, "sample");
+            int pitchCount = CheckedLength(native.PitchCount, "pitch");
+            var samples = new float[sampleCount];
+            var pitches = new float[pitchCount];
+            if (sampleCount > 0)
+            {
+                if (native.Samples == IntPtr.Zero) throw new InvalidOperationException("The native renderer returned a null sample buffer.");
+                Marshal.Copy(native.Samples, samples, 0, sampleCount);
+            }
+            if (pitchCount > 0)
+            {
+                if (native.Pitches == IntPtr.Zero) throw new InvalidOperationException("The native renderer returned a null pitch buffer.");
+                Marshal.Copy(native.Pitches, pitches, 0, pitchCount);
+            }
+            return new Vocaloid7RenderResult(
+                samples,
+                pitches,
+                native.PitchFrameMs,
+                ReadUtf8(native.PhonemesJson),
+                ReadUtf8(native.PositionsJson));
         }
-        ReleaseError(error);
-        return result;
+        finally
+        {
+            RenderFree(ref native);
+        }
     }
 
-    internal static void FreeRender(ref NativeRender result) => RenderFree(ref result);
+    private static int CheckedLength(nuint length, string bufferName)
+    {
+        if (length > int.MaxValue)
+        {
+            throw new InvalidOperationException($"The native {bufferName} buffer is too large.");
+        }
+        return (int)length;
+    }
+
+    private static string ReadUtf8(IntPtr pointer)
+    {
+        if (pointer == IntPtr.Zero) return "[]";
+        return Marshal.PtrToStringUTF8(pointer) ?? "[]";
+    }
 
     private static Exception TakeError(IntPtr error, string fallback)
     {

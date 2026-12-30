@@ -19,6 +19,7 @@ typedef struct Vocaloid6Render {
 } Vocaloid6Render;
 
 void vocaloid6_free(void* pointer);
+char* vocaloid6_scan(const char* root, char** error);
 Vocaloid6Engine* vocaloid6_open(const char* directory, int speaker, char** error);
 void vocaloid6_close(Vocaloid6Engine* engine);
 int vocaloid6_render(Vocaloid6Engine* engine, const char* score_json,

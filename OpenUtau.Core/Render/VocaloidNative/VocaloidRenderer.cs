@@ -44,7 +44,7 @@ public abstract class VocaloidRendererBase : IRenderer
     {
         if(phrase.singer is not VocaloidSinger singer)
             throw new InvalidOperationException($"{RendererName} requires a native VOCALOID singer.");
-        ScoreBatch batch=CreateScores(phrase);
+        ScoreBatch batch=CreateScores(phrase,singer);
         var result=new RenderResult
         {
             positionMs=batch.AnchorMs,

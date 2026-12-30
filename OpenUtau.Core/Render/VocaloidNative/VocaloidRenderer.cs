@@ -185,8 +185,10 @@ public abstract class VocaloidRendererBase : IRenderer
 
     private static void StorePitch(ulong hash,RenderPitchResult value)
     {
-        pitchCache[hash]=value;
-        pitchCacheOrder.Enqueue((hash,value));
+        if(pitchCache.TryAdd(hash,value))
+            pitchCacheOrder.Enqueue((hash,value));
+        else
+            pitchCache[hash]=value;
         while(pitchCache.Count>PitchCacheLimit&&pitchCacheOrder.TryDequeue(out var old))
         {
             if(pitchCache.TryGetValue(old.Hash,out var current)&&ReferenceEquals(current,old.Value))

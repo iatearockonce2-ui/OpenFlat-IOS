@@ -87,7 +87,7 @@ public abstract class VocaloidRendererBase : IRenderer
                 }
                 else
                 {
-                    var voice=singer.RenderV7(score);
+                    var voice=singer.RenderV7(score,LanguageId(phrase.phonemizerLanguage,singer));
                     voices.Add((voice.Samples,voice.Pitches,voice.PitchFrameMs));
                 }
             }

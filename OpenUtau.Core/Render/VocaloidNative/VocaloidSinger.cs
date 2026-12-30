@@ -348,19 +348,19 @@ internal static class VocaloidSingerLoader
     }
     private static V7Manifest ReadManifest(string path)
     {
-        string bank="",version=""; var types=new List<string>(); bool inType=false;
-        using var reader=new StreamReader(path,detectEncodingFromByteOrderMarks:true);
-        string? line;
-        while((line=reader.ReadLine())!=null)
+        string directory=Path.GetDirectoryName(path)
+            ??throw new InvalidDataException("The VOCALOID7 manifest has no parent directory.");
+        using JsonDocument document=JsonDocument.Parse(Vocaloid7Native.ReadManifest(directory));
+        JsonElement root=document.RootElement;
+        string bank=GetString(root,"bankName");
+        string version=GetString(root,"version");
+        var types=new List<string>();
+        if(root.TryGetProperty("voiceTypes",out JsonElement voiceTypes)
+            &&voiceTypes.ValueKind==JsonValueKind.Array)
         {
-            line=line.Trim(); if(line=="[[/VoiceBank]]") break;
-            if(line=="[[VoiceType]]"){inType=true;continue;}
-            if(line=="[[/VoiceType]]"){inType=false;continue;}
-            int eq=line.IndexOf('='); if(eq<0) continue;
-            string key=line[..eq].Trim(), value=line[(eq+1)..].Trim().Trim('"');
-            if(inType&&key=="VoiceTypeName"&&!string.IsNullOrWhiteSpace(value)) types.Add(value);
-            else if(!inType&&key=="BankName") bank=value;
-            else if(!inType&&key=="Version") version=value;
+            foreach(JsonElement item in voiceTypes.EnumerateArray())
+                if(item.ValueKind==JsonValueKind.String&&!string.IsNullOrWhiteSpace(item.GetString()))
+                    types.Add(item.GetString()!);
         }
         if(types.Count==0) throw new InvalidDataException("No VOCALOID7 voice types found.");
         return new V7Manifest(bank,version,types.Distinct(StringComparer.Ordinal).ToArray());

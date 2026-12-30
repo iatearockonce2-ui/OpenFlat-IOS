@@ -30,7 +30,7 @@ public abstract class VocaloidRendererBase : IRenderer
 
     public RenderResult Layout(RenderPhrase phrase)
     {
-        ScoreBatch batch=CreateScores(phrase);
+        ScoreBatch batch=CreateScores(phrase,phrase.singer as VocaloidSinger);
         return new RenderResult
         {
             positionMs=batch.AnchorMs,
@@ -95,7 +95,7 @@ public abstract class VocaloidRendererBase : IRenderer
         return result;
     }
 
-    private static ScoreBatch CreateScores(RenderPhrase phrase)
+    private static ScoreBatch CreateScores(RenderPhrase phrase,VocaloidSinger? singer)
     {
         var notes=phrase.notes
             .Where(note=>note.duration>0&&note.tone>=0&&note.tone<=127)
@@ -123,7 +123,7 @@ public abstract class VocaloidRendererBase : IRenderer
 
         double anchorMs=notes[0].StartMs;
         double endMs=notes.Max(note=>note.EndMs);
-        int languageId=LanguageId(phrase.phonemizerLanguage);
+        int languageId=LanguageId(phrase.phonemizerLanguage,singer?.NativeLanguageId??0);
         string[] scores=lanes.Select(lane=>
         {
             var nativeNotes=lane.Select(note=>
@@ -150,14 +150,14 @@ public abstract class VocaloidRendererBase : IRenderer
         return new ScoreBatch(anchorMs,endMs,scores);
     }
 
-    private static int LanguageId(string? language)
+    private static int LanguageId(string? language,int fallback)
     {
-        if(string.IsNullOrWhiteSpace(language))return 0;
+        if(string.IsNullOrWhiteSpace(language))return fallback;
         string value=language.Trim().ToLowerInvariant();
         if(value.Contains("english")||value=="en")return 1;
         if(value.Contains("chinese")||value.Contains("mandarin")||value=="zh"||value=="zh-cn")return 4;
         if(value.Contains("japanese")||value=="ja"||value=="jp")return 0;
-        return 0;
+        return fallback;
     }
 
     private static RenderPitchResult MakePitch(RenderPhrase phrase,double anchorMs,float[] pitches,double frameMs)

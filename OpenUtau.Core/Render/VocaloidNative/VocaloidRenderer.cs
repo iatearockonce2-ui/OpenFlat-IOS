@@ -99,9 +99,21 @@ public abstract class VocaloidRendererBase : IRenderer
         result.samples=new float[sampleCount];
         foreach(var voice in rendered)
             for(int i=0;i<voice.Samples.Length;i++)
-                result.samples[i]+=voice.Samples[i];
+                if(float.IsFinite(voice.Samples[i]))
+                    result.samples[i]+=voice.Samples[i];
+
+        // Sum polyphonic lanes without hard clipping. If their combined peak
+        // exceeds full scale, apply one phrase-wide gain so the waveform shape
+        // and relative dynamics are preserved.
+        float peak=0;
         for(int i=0;i<result.samples.Length;i++)
-            result.samples[i]=Math.Clamp(result.samples[i],-1f,1f);
+            peak=Math.Max(peak,Math.Abs(result.samples[i]));
+        if(peak>1f)
+        {
+            float gain=1f/peak;
+            for(int i=0;i<result.samples.Length;i++)
+                result.samples[i]*=gain;
+        }
 
         if(rendered.Count>0)
         {

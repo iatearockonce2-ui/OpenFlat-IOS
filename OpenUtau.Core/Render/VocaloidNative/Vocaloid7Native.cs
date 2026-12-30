@@ -34,7 +34,7 @@ internal static class Vocaloid7Native
 
     internal sealed class VoiceHandle : SafeHandleZeroOrMinusOneIsInvalid
     {
-        private VoiceHandle() : base(true) { }
+        public VoiceHandle() : base(true) { }
 
         protected override bool ReleaseHandle()
         {

@@ -157,7 +157,9 @@ internal static class VocaloidSingerLoader
                 string modelTiming=Path.Combine(modelDirectory,stem+".vtmg");
                 string stampPath=Path.Combine(package,"raw-models.stamp");
                 var modelFiles=new[]{timbrePath,pitchPath,timingPath};
-                string stamp=string.Join("\n",modelFiles.Select(path=>
+                var stampFiles=modelFiles.Concat(new[]{"character.txt","character.yaml","icon.png","standing.png","banner.png","portrait.png","logo.png"}
+                    .Select(name=>Path.Combine(directory,name)).Where(File.Exists));
+                string stamp=string.Join("\n",stampFiles.Select(path=>
                 {
                     var info=new FileInfo(path);
                     return $"{Path.GetFullPath(path)}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";

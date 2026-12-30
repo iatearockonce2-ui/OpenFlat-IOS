@@ -8,7 +8,7 @@ use std::{
 use freeloid_engine_v6::{ScoreNote, V6Engine};
 use serde::{Deserialize, Serialize};
 
-struct Vocaloid6EngineHandle {
+pub struct Vocaloid6EngineHandle {
     engine: V6Engine,
 }
 

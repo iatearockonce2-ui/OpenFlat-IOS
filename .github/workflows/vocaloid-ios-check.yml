@@ -11,10 +11,43 @@ permissions:
 
 jobs:
   ios-arm64:
-    name: Build native VOCALOID engines for iOS ARM64
-    uses: ./.github/workflows/build-ios.yml
-    with:
-      version: 0.0.0
-      build_number: ${{ github.run_number }}
-      source_sha: ${{ github.sha }}
-      action_run_id: ${{ github.run_id }}
+    name: Compile native engines and OpenFlat iOS app
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      AVALONIA_TELEMETRY_OPTOUT: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - name: Checkout source and pinned engine submodule
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Restore iOS workloads
+        run: dotnet workload restore OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj --verbosity minimal
+
+      - name: Setup Bazel native build tools
+        uses: ./.github/actions/setup-worldline
+        with:
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+
+      - name: Compile iOS app and native V6/V7 archives
+        run: >
+          dotnet build OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj
+          --configuration Release
+          --runtime ios-arm64
+          -p:EnableCodeSigning=false
+          --verbosity minimal

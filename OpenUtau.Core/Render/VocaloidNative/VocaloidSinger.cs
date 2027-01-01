@@ -444,7 +444,7 @@ internal static class VocaloidSingerLoader
             foreach(string line in File.ReadLines(Path.Combine(directory,"v6.yaml")))
             {
                 string[] parts=line.Split(':',2);
-                if(parts.Length==2&&parts[0].Trim()=="bank_id") bankId=parts[1].Trim().Trim('"','\\'');
+                if(parts.Length==2&&parts[0].Trim()=="bank_id") bankId=parts[1].Trim().Trim('"', '\'');
             }
             using JsonDocument bank=JsonDocument.Parse(File.ReadAllText(Path.Combine(directory,"bank.json")));
             if(string.IsNullOrWhiteSpace(bankId)

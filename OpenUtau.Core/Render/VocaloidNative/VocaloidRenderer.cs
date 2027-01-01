@@ -139,17 +139,7 @@ public abstract class VocaloidRendererBase : IRenderer
         // assigning new indices silently attached phonemes to the wrong notes
         // whenever an earlier rest/invalid note was removed.
         var notes=phrase.notes
-            .Select((note,index)=>new ScoreNote(
-                index,
-                phrase.timeAxis.TickPosToMsPos(phrase.position+note.position),
-                phrase.timeAxis.TickPosToMsPos(phrase.position+note.position+note.duration),
-                note.tone,note.lyric??string.Empty,
-                string.Join(" ",phrase.phones
-                    .Where(phone=>phone.noteIndex==index)
-                    .OrderBy(phone=>phone.position)
-                    .Select(phone=>phone.phoneme)
-                    .Where(phoneme=>!string.IsNullOrWhiteSpace(phoneme))),
-                BuildPhonemeTicks(phrase,note,index)))
+            .Select((note,index)=>BuildScoreNote(phrase,note,index))
             .Where(note=>note.EndMs>note.StartMs&&note.Index>=0&&note.Pitch>=0&&note.Pitch<=127)
             .OrderBy(note=>note.StartMs)
             .ThenBy(note=>note.EndMs)
@@ -278,24 +268,26 @@ public abstract class VocaloidRendererBase : IRenderer
         return events.ToArray();
     }
 
-    // Both native VOCALOID score schemas accept per-phoneme onset hints. Preserve
-    // OpenFlat's edited phoneme positions as offsets from each note, in the native
-    // score tick grid. The native language converter expands model tokens while
-    // retaining their source-token timing association.
-    private static int[] BuildPhonemeTicks(RenderPhrase phrase,RenderNote note,int noteIndex)
+    // Build the phoneme text and timing hints from the exact same filtered,
+    // ordered phone list. Keeping these arrays coupled prevents an empty phone
+    // from shifting every later onset hint onto the wrong phoneme.
+    private static ScoreNote BuildScoreNote(RenderPhrase phrase,RenderNote note,int noteIndex)
     {
-        double noteStartMs=phrase.timeAxis.TickPosToMsPos(phrase.position+note.position);
-        var result=new List<int>();
-        foreach(RenderPhone phone in phrase.phones
+        RenderPhone[] phones=phrase.phones
             .Where(phone=>phone.noteIndex==noteIndex)
-            .OrderBy(phone=>phone.position))
+            .OrderBy(phone=>phone.position)
+            .Where(phone=>!string.IsNullOrWhiteSpace(phone.phoneme))
+            .ToArray();
+        double startMs=phrase.timeAxis.TickPosToMsPos(phrase.position+note.position);
+        double endMs=phrase.timeAxis.TickPosToMsPos(phrase.position+note.position+note.duration);
+        int[] phonemeTicks=phones.Select(phone=>
         {
-            if(string.IsNullOrWhiteSpace(phone.phoneme))continue;
             double phoneMs=phrase.timeAxis.TickPosToMsPos(phrase.position+phone.position);
-            long offset=(long)Math.Round((phoneMs-noteStartMs)*EngineTicksPerMs);
-            result.Add((int)Math.Clamp(offset,0,int.MaxValue-1440));
-        }
-        return result.ToArray();
+            long offset=(long)Math.Round((phoneMs-startMs)*EngineTicksPerMs);
+            return (int)Math.Clamp(offset,0,int.MaxValue-1440);
+        }).ToArray();
+        return new ScoreNote(noteIndex,startMs,endMs,note.tone,note.lyric??string.Empty,
+            string.Join(" ",phones.Select(phone=>phone.phoneme)),phonemeTicks);
     }
 
     private static void TryBuildPitchEdit(RenderPhrase phrase,double anchorMs,out float[]? values,out long[]? ticks)

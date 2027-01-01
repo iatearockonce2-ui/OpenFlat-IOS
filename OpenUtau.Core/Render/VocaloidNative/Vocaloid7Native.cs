@@ -41,7 +41,7 @@ internal static class Vocaloid7Native
 
         protected override bool ReleaseHandle()
         {
-            Close(handle);
+            NativeClose(handle);
             return true;
         }
     }
@@ -63,7 +63,7 @@ internal static class Vocaloid7Native
         out IntPtr error);
 
     [DllImport(Library, EntryPoint = "openv7_close", CallingConvention = CallingConvention.Cdecl)]
-    private static extern void Close(IntPtr voice);
+    private static extern void NativeClose(IntPtr voice);
 
     [DllImport(Library, EntryPoint = "openv7_speakers_json", CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr SpeakersJson(VoiceHandle voice);

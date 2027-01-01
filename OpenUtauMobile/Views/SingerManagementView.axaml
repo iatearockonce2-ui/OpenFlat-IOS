@@ -47,9 +47,15 @@
             <Border DockPanel.Dock="Top" Padding="12,8"
                     IsVisible="{Binding ShowVocaloidFolderHint}"
                     Background="{DynamicResource Sem.Color.SurfaceVariant}">
-                <TextBlock Text="{Binding VocaloidVoicebanksFolder}"
-                           TextWrapping="Wrap"
-                           FontSize="12" />
+                <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding VocaloidVoicebanksFolder}"
+                               TextWrapping="Wrap"
+                               FontSize="12" />
+                    <TextBlock Text="VOCALOID 7: keep the complete VOCALOID7 folder with both VoiceBank and Model. When importing, you can select that root, its VoiceBank folder, or an individual bank inside it."
+                               TextWrapping="Wrap"
+                               FontSize="11"
+                               Opacity="0.75" />
+                </StackPanel>
             </Border>
 
             <!-- 歌手列表 -->

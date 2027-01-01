@@ -219,10 +219,47 @@ public abstract class VocaloidRendererBase : IRenderer
                     score["pitch"]=pitchValues;
                     score["pitchTicks"]=pitchTicks;
                 }
+                object[] controllers=BuildNativeControllers(phrase,anchorMs);
+                if(controllers.Length>0)score["controllers"]=controllers;
                 scores.Add(JsonSerializer.Serialize(score));
             }
         }
         return new ScoreBatch(anchorMs,endMs,scores.ToArray());
+    }
+
+    // The native engines expose S5Air and S5Character controller curves.
+    // OpenFlat BRE curve values already use the native signed -100..100 range.
+    // GENC uses -100..100 while S5Character uses -64..63, so convert the
+    // endpoints explicitly rather than passing a mismatched range.
+    private static object[] BuildNativeControllers(RenderPhrase phrase,double anchorMs)
+    {
+        var controllers=new List<object>();
+        object[] air=BuildControllerEvents(phrase,anchorMs,phrase.breathiness,
+            value=>(int)Math.Clamp(Math.Round(value),-100,100));
+        object[] character=BuildControllerEvents(phrase,anchorMs,phrase.gender,
+            value=>(int)Math.Clamp(Math.Round(value*(value<0?64:63)/100.0),-64,63));
+        if(air.Length>0)controllers.Add(new{name="S5Air",events=air});
+        if(character.Length>0)controllers.Add(new{name="S5Character",events=character});
+        return controllers.ToArray();
+    }
+
+    private static object[] BuildControllerEvents(RenderPhrase phrase,double anchorMs,
+        float[] values,Func<float,int> convert)
+    {
+        if(values==null||values.Length==0)return Array.Empty<object>();
+        var events=new List<object>();
+        long previous=-1;
+        for(int i=0;i<values.Length;i++)
+        {
+            if(!float.IsFinite(values[i]))continue;
+            int absoluteTick=phrase.position-phrase.leading+i*5;
+            double absoluteMs=phrase.timeAxis.TickPosToMsPos(absoluteTick);
+            long tick=(long)Math.Round((absoluteMs-anchorMs)*EngineTicksPerMs);
+            if(tick<0||tick>int.MaxValue-1440||tick<=previous)continue;
+            events.Add(new{tick,value=convert(values[i])});
+            previous=tick;
+        }
+        return events.ToArray();
     }
 
     // Both native VOCALOID score schemas accept per-phoneme onset hints. Preserve

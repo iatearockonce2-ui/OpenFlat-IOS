@@ -116,3 +116,10 @@ V6/V7 singer discovery, singer type registration, and initial phrase renderer
 adapters. This is implementation work, not a verified working release: no
 successful macOS/Xcode build, voicebank load, audio render, or device playback
 has yet been confirmed.
+
+### Phoneme timing and expression status
+
+The native VOCALOID 7 score adapter now forwards OpenFlat's per-phoneme onset positions as the engine's `phonemeTicks` offsets (relative to each note). This preserves edited phoneme starts instead of reducing every note to lyric-only timing. VOCALOID 6 currently receives the phoneme sequence without this V7-only timing field because its score contract has not been verified to accept it.
+
+Pitch bends and vibrato already represented in OpenFlat's phrase pitch grid are forwarded through the native pitch contour when a phrase is monophonic. Polyphonic phrases are split into native monophonic lanes and mixed; a single pitch contour is deliberately not applied across multiple simultaneous lanes. Native V7 AI note parameters and controller names still require a verified mapping to OpenFlat expression descriptors before they can be exposed as editable controls. Unsupported mappings are not fabricated.
+

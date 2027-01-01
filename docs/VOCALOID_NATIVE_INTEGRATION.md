@@ -68,23 +68,31 @@ after reviewing the upstream diff and third-party notices. Clone with
 
 ## Adding voicebanks in the iOS app
 
-1. In the iOS Files app, copy the extracted voicebank folder into OpenFlat's
-   app Documents area (the internal picker is sandboxed to that workspace).
-2. Open Singer Management and choose **VOCALOID 6 / 7 Voicebank Folder**.
-3. Select the folder containing the bank(s). The folder is moved into OpenFlat's
-   singers directory when possible, or copied when it is on another volume.
-4. VOCALOID7 banks are detected from their `.vmanifest` files. Each manifest
-   voice type appears as a separate singer.
-5. VOCALOID6 packages with `v6.yaml` and `bank.json` are detected directly.
-   Raw V6 model folders are also indexed by creating small metadata packages
-   in the app cache; the original `.vtb2`, `.vpit`, and `.vtmg` files stay
-   where the user placed them.
-6. To use VOCALOID7 English lyrics, place the user-supplied
-   `G2PAManager_ENG.dll` in the app's `Dependencies` folder. Japanese and
-   Chinese use the engine's built-in frontends.
+OpenFlat provides a dedicated drop-in directory at
+`Documents/VOCALOID Voicebanks` (under the app's sandboxed data directory).
+The directory is created during singer discovery.
 
-The importer does not download, bundle, or redistribute voicebanks or Yamaha
-model resources. Keep the original model directory intact after importing.
+- **Automatic discovery:** place an extracted, user-owned VOCALOID6 or
+  VOCALOID7 voicebank folder anywhere beneath `VOCALOID Voicebanks`.
+  OpenFlat scans this directory during singer discovery and on refresh.
+  Reopen Singer Management or use its refresh action after adding/removing
+  folders while the app is running.
+- **In-app installation:** in Singer Management choose
+  **VOCALOID 6 / 7 Voicebank Folder**, then select the bank folder. OpenFlat
+  moves or copies it into `VOCALOID Voicebanks`, avoiding name collisions
+  with a numeric suffix.
+- VOCALOID7 banks are detected from their `.vmanifest` files. Each manifest
+  voice type appears as a separate singer.
+- VOCALOID6 packages with `v6.yaml` and `bank.json` are detected directly.
+  Raw V6 model folders are also indexed by creating small metadata packages
+  in the app cache; the original `.vtb2`, `.vpit`, and `.vtmg` files stay
+  in the user-provided folder.
+- To use VOCALOID7 English lyrics, place the user-supplied
+  `G2PAManager_ENG.dll` in the app's `Dependencies` folder. Japanese and
+  Chinese use the engine's built-in frontends.
+
+Only copy voicebanks that the user is licensed and authorized to use. OpenFlat
+does not download, bundle, or redistribute voicebanks or Yamaha model assets.
 
 ## Third-party licensing gate
 

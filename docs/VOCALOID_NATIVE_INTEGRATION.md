@@ -49,15 +49,18 @@ after reviewing the upstream diff and third-party notices. Clone with
    and map the engine's 44.1 kHz output into the existing render result.
    Overlapping notes are partitioned into monophonic native passes and mixed
    back together; project tempo maps are converted to a constant native tempo
-   while preserving note timing. Native G2P is used rather than forwarding
-   OpenFlat phoneme strings, because the engine phoneme inventories are not
-   yet proven interchangeable. For VOCALOID7 English G2P, place the
+   while preserving note timing. OpenFlat phoneme tokens are forwarded per note and converted by the
+   native engine's language-specific model-phoneme converter. When a note has
+   no explicit phoneme tokens, the native frontend can use its G2P path. For VOCALOID7 English G2P, place the
    user-supplied `G2PAManager_ENG.dll` in OpenFlat's `Dependencies` folder;
    this path is passed to the engine, but English rendering is not yet verified.
-4. Rendering limitations remain: expression curves, vibrato/controller data,
-   and phoneme timing edits are not yet forwarded. Cancellation is checked
-   between native passes but cannot interrupt a render already running inside
-   the native engine. Pitch cache lifetime and memory behavior need testing.
+4. Expression forwarding is partial: OpenFlat's DYN curve is applied by the
+   host audio pipeline; BRE curve data is forwarded to native `S5Air`, and
+   GENC is range-converted to native `S5Character`. Pitch bends and vibrato
+   represented in the phrase pitch grid are forwarded as native pitch edits.
+   Other expression curves and native AI note-expression fields still need
+   explicit semantic mappings. Cancellation is checked between native passes
+   but cannot interrupt a render already running inside the native engine.
 5. The VOCALOID7 spike document describes a large-stack risk, but the pinned
    `vocoder.cpp` currently stores `sides_` in a `std::vector` and resizes it
    on the heap. Keep a stress test for worker-thread stack use on an actual
@@ -119,10 +122,10 @@ has yet been confirmed.
 
 ### Phoneme timing and expression status
 
-The native VOCALOID 7 score adapter now forwards OpenFlat's per-phoneme onset positions as the engine's `phonemeTicks` offsets (relative to each note). This preserves edited phoneme starts instead of reducing every note to lyric-only timing. VOCALOID 6 currently receives the phoneme sequence without this V7-only timing field because its score contract has not been verified to accept it.
+The native VOCALOID 6 and 7 score adapters forward OpenFlat's per-phoneme onset positions as the engine's `phonemeTicks` offsets (relative to each note). Both pinned engine score parsers accept this field. The native language converter expands/splits model tokens while retaining their source-token timing association.
 
-Pitch bends and vibrato already represented in OpenFlat's phrase pitch grid are forwarded through the native pitch contour when a phrase is monophonic. Polyphonic phrases are split into native monophonic lanes and mixed; a single pitch contour is deliberately not applied across multiple simultaneous lanes. Native V7 AI note parameters and controller names still require a verified mapping to OpenFlat expression descriptors before they can be exposed as editable controls. Unsupported mappings are not fabricated.
+Pitch bends and vibrato already represented in OpenFlat's phrase pitch grid are forwarded through the native pitch contour when a phrase is monophonic. Polyphonic phrases are split into native monophonic lanes and mixed; a single pitch contour is deliberately not applied across multiple simultaneous lanes. Native AI note-expression fields are present in both engine score schemas, but OpenFlat's current phrase snapshot does not expose equivalent per-note values to this adapter. They remain unadvertised until a source value and range can be mapped. Native controller curves `S5Air` and `S5Character` are now emitted from OpenFlat BRE and GENC respectively; the GENC range is converted from -100..100 to the native -64..63 range.
 
 ### Supported OpenFlat expression data
 
-The native renderer advertises OpenFlat's DYN expression because the phrase builder samples it into `RenderPhrase.dynamics` and the render pipeline applies that gain curve to the completed audio. Pitch bends and vibrato already present in the phrase pitch grid are forwarded as the native pitch contour. Other expression descriptors remain unadvertised until their ranges and semantics can be mapped to the native V6/V7 controls without guessing. In particular, V7's `S5Air`, `S5Character`, and AI note-expression fields are not automatically equivalent to OpenFlat BRE/GEN or note-level controls.
+OpenFlat DYN remains host-applied after native synthesis. OpenFlat BRE curve values (-100..100) are forwarded as native `S5Air`; GENC values (-100..100) are converted to native `S5Character` (-64..63). These are the verified curve paths currently connected, not a claim that every similarly named control is interchangeable. Native AI note-expression fields (pitch fine/drift/scaling/transition, amplitude, and vibrato depth) exist in both score schemas but are not yet wired to editable OpenFlat note data. Tension (TENC), voicing (VOIC), and the legacy per-note GEN/BRE controls are not mapped to native controls yet.

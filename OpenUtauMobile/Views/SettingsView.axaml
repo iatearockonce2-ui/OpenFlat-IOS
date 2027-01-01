@@ -996,9 +996,9 @@
                                 <Border Classes="SettingCard">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{x:Static foundation:LayoutTokens.SpaceM}">
                                         <StackPanel Spacing="{x:Static foundation:LayoutTokens.SpaceXS}">
-                                            <TextBlock Classes="SettingItemTitle" Text="VOCALOID AI Tuning Assist" />
+                                            <TextBlock Classes="SettingItemTitle" Text="VOCALOID 7 AI Vibrato Assist" />
                                             <TextBlock Classes="PlaceholderText" TextWrapping="Wrap"
-                                                       Text="Controls native AI-assisted vibrato behavior for VOCALOID 6 and 7. Turning this off disables AI vibrato assistance; the engine's learned AI performance generation remains active." />
+                                                       Text="Controls the native AI-assisted vibrato option for VOCALOID 7. This does not disable the engine's learned AI performance generation. VOCALOID 6 does not currently expose this control." />
                                         </StackPanel>
                                         <ToggleSwitch Grid.Column="1"
                                                       IsChecked="{Binding VocaloidAiTuningAssist, Mode=TwoWay}"

@@ -122,7 +122,7 @@ has yet been confirmed.
 
 ### Phoneme timing and expression status
 
-The native VOCALOID 6 and 7 score adapters forward OpenFlat's per-phoneme onset positions as the engine's `phonemeTicks` offsets (relative to each note). Both pinned engine score parsers accept this field. The native language converter expands/splits model tokens while retaining their source-token timing association.
+The VOCALOID7 score adapter forwards OpenFlat's per-phoneme onset positions as native `phonemeTicks` offsets (relative to each note); the pinned OpenV7 parser and language converter accept and preserve these hints when model tokens are expanded. The VOCALOID6 bridge currently has a narrower `NoteInput` schema and does not consume `phonemeTicks`, so edited phoneme timing is not yet preserved by V6. The shared renderer now omits V7-only timing and vibrato fields from V6 score JSON rather than relying on the V6 parser to silently ignore them.
 
 Pitch bends and vibrato already represented in OpenFlat's phrase pitch grid are forwarded through the native pitch contour when a phrase is monophonic. Polyphonic phrases are split into native monophonic lanes and mixed; a single pitch contour is deliberately not applied across multiple simultaneous lanes. Native AI note-expression fields are present in both engine score schemas, but OpenFlat's current phrase snapshot does not expose equivalent per-note values to this adapter. They remain unadvertised until a source value and range can be mapped. Native controller curves `S5Air` and `S5Character` are now emitted from OpenFlat BRE and GENC respectively; the GENC range is converted from -100..100 to the native -64..63 range.
 

@@ -224,13 +224,19 @@ public abstract class VocaloidRendererBase : IRenderer
                     ["languageId"]=languageId,
                     ["notes"]=nativeNotes
                 };
-                if(lanes.Count==1&&pitchValues is {Length:>0}&&pitchTicks is {Length:>0})
+                // The V6 bridge RenderRequest currently accepts only tempo, language and
+                // notes. It ignores pitch and controller properties during JSON
+                // deserialization, so only V7 receives these native score fields.
+                if(!isV6&&lanes.Count==1&&pitchValues is {Length:>0}&&pitchTicks is {Length:>0})
                 {
                     score["pitch"]=pitchValues;
                     score["pitchTicks"]=pitchTicks;
                 }
-                object[] controllers=BuildNativeControllers(phrase,anchorMs);
-                if(controllers.Length>0)score["controllers"]=controllers;
+                if(!isV6)
+                {
+                    object[] controllers=BuildNativeControllers(phrase,anchorMs);
+                    if(controllers.Length>0)score["controllers"]=controllers;
+                }
                 scores.Add(JsonSerializer.Serialize(score));
             }
         }

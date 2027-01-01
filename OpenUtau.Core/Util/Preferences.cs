@@ -227,6 +227,8 @@ namespace OpenUtau.Core.Util {
             public bool UseTrackColor = false;
             public bool ClearCacheOnQuit = false;
             public bool PreRender = true;
+            /// <summary>Enable native AI-assisted vibrato behavior for VOCALOID 6/7 notes.</summary>
+            public bool VocaloidAiTuningAssist = true;
             public int NumRenderThreads = 1;
             public string DefaultRenderer = string.Empty;
             public int WorldlineR = 0;

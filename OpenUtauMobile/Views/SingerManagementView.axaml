@@ -43,6 +43,15 @@
             <!-- 扫描期间在顶栏下方显示统一的页面加载进度。 -->
             <ProgressBar DockPanel.Dock="Top" Classes="TopBarLoading" IsVisible="{Binding IsRefreshing}" />
 
+            <!-- Keep the dedicated VOCALOID drop-in location visible for Files app installs. -->
+            <Border DockPanel.Dock="Top" Padding="12,8"
+                    IsVisible="{Binding ShowVocaloidFolderHint}"
+                    Background="{DynamicResource Sem.Color.SurfaceVariant}">
+                <TextBlock Text="{Binding VocaloidVoicebanksFolder}"
+                           TextWrapping="Wrap"
+                           FontSize="12" />
+            </Border>
+
             <!-- 歌手列表 -->
             <c:SingerList
                           ClipToBounds="False"

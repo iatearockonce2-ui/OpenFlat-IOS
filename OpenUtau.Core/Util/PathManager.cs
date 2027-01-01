@@ -130,6 +130,8 @@ namespace OpenUtau.Core {
         public string AppImagePath { get; private set; }
         public string SingersPathOld => Path.Combine(DataPath, "Content", "Singers");
         public string SingersPath => Path.Combine(DataPath, "Singers");
+        // Dedicated drop-in folder for user-owned VOCALOID banks on iOS and desktop.
+        public string VocaloidVoicebanksPath => Path.Combine(DataPath, "VOCALOID Voicebanks");
         public string AdditionalSingersPath => Preferences.Default.AdditionalSingerPath;
         public string SingersInstallPath => Preferences.Default.InstallToAdditionalSingersPath
             && !string.IsNullOrEmpty(Preferences.Default.AdditionalSingerPath)

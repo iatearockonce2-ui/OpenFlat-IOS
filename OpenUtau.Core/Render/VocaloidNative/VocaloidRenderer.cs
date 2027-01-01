@@ -28,7 +28,12 @@ public abstract class VocaloidRendererBase : IRenderer
     protected abstract bool IsV6 {get;}
     public bool SupportsRenderPitch=>true;
     public bool SupportsPhonemeEnvelope=>false;
-    public bool SupportsExpression(UExpressionDescriptor descriptor)=>false;
+    // OpenFlat's DYN curve is sampled into RenderPhrase.dynamics and applied
+    // after native synthesis. This is an actual supported host-side expression,
+    // not a decorative native control; other expressions stay hidden until their
+    // native parameter semantics and ranges are mapped.
+    public bool SupportsExpression(UExpressionDescriptor descriptor)
+        =>descriptor.abbr==Format.Ustx.DYN;
     public (double HeadMs,double TailMs) PhrasePadding(USinger singer,IEnumerable<UPhoneme> phonemes)=>(PrerollMs,1500);
 
     public RenderResult Layout(RenderPhrase phrase)

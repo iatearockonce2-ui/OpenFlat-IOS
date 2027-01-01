@@ -97,7 +97,15 @@ internal static class VocaloidSingerLoader
     {
         if(!OperatingSystem.IsIOS()) return Array.Empty<USinger>();
         var found=new List<USinger>();
-        foreach(string root in PathManager.Inst.SingersPaths)
+        string dropInRoot=PathManager.Inst.VocaloidVoicebanksPath;
+        try { Directory.CreateDirectory(dropInRoot); }
+        catch(Exception exception) { Log.Warning(exception,"Could not create the VOCALOID voicebank drop-in folder at {Root}",dropInRoot); }
+        string[] scanRoots=PathManager.Inst.SingersPaths
+            .Append(dropInRoot)
+            .Select(Path.GetFullPath)
+            .Distinct(OperatingSystem.IsWindows()?StringComparer.OrdinalIgnoreCase:StringComparer.Ordinal)
+            .ToArray();
+        foreach(string root in scanRoots)
         {
             if(!Directory.Exists(root)) continue;
             try { found.AddRange(ScanV6(root)); }

@@ -149,7 +149,7 @@ public abstract class VocaloidRendererBase : IRenderer
                     .OrderBy(phone=>phone.position)
                     .Select(phone=>phone.phoneme)
                     .Where(phoneme=>!string.IsNullOrWhiteSpace(phoneme))),
-                BuildPhonemeTicks(phrase,note,index,isV6)))
+                BuildPhonemeTicks(phrase,note,index)))
             .Where(note=>note.EndMs>note.StartMs&&note.Index>=0&&note.Pitch>=0&&note.Pitch<=127)
             .OrderBy(note=>note.StartMs)
             .ThenBy(note=>note.EndMs)
@@ -266,7 +266,7 @@ public abstract class VocaloidRendererBase : IRenderer
     // OpenFlat's edited phoneme positions as offsets from each note, in the native
     // score tick grid. The native language converter expands model tokens while
     // retaining their source-token timing association.
-    private static int[] BuildPhonemeTicks(RenderPhrase phrase,RenderNote note,int noteIndex,bool isV6)
+    private static int[] BuildPhonemeTicks(RenderPhrase phrase,RenderNote note,int noteIndex)
     {
         double noteStartMs=phrase.timeAxis.TickPosToMsPos(phrase.position+note.position);
         var result=new List<int>();

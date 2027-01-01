@@ -167,14 +167,19 @@ namespace OpenUtauMobile.ViewModels
         {
             string source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourcePath));
             if (!Directory.Exists(source)) throw new DirectoryNotFoundException(source);
-            string[] roots = PathManager.Inst.SingersPaths.Select(Path.GetFullPath).ToArray();
+            string[] roots = PathManager.Inst.SingersPaths
+                .Append(PathManager.Inst.VocaloidVoicebanksPath)
+                .Select(Path.GetFullPath).ToArray();
             if (roots.Any(root => IsSameOrChild(source, root)))
             {
                 await SingerDiscoveryService.Instance.RefreshAsync(lifetime.Token);
                 return;
             }
 
-            string destinationRoot = Path.GetFullPath(PathManager.Inst.SingersInstallPath);
+            // Keep VOCALOID banks in the dedicated drop-in directory so manual
+            // placement and the in-app installer share the same discovery path.
+            string destinationRoot = Path.GetFullPath(PathManager.Inst.VocaloidVoicebanksPath);
+            Directory.CreateDirectory(destinationRoot);
             if (IsSameOrChild(destinationRoot, source))
                 throw new IOException("Select a voicebank folder, not a parent folder containing the entire singers directory.");
 

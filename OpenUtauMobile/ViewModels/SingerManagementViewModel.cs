@@ -33,6 +33,9 @@ namespace OpenUtauMobile.ViewModels
         public ReactiveCommand<Unit, Unit> AddSingerCommand { get; }
         public ReactiveCommand<Unit, Unit> RefreshCommand { get; }
         [Reactive] public bool IsRefreshing { get; private set; }
+        /// <summary>Shows the user the dedicated folder used for native VOCALOID banks.</summary>
+        public bool ShowVocaloidFolderHint => OperatingSystem.IsIOS();
+        public string VocaloidVoicebanksFolder => PathManager.Inst.VocaloidVoicebanksPath;
         public ReactiveCommand<USinger, Unit> OpenSingerCommand { get; }
         public ObservableCollectionExtended<USinger> Singers { get; } = [];
         [Reactive] public IReadOnlyList<FabMenuAction> InstallerActions { get; private set; } = [];

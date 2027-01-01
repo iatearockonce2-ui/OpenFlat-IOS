@@ -203,7 +203,8 @@ public abstract class VocaloidRendererBase : IRenderer
                     lyric=note.Lyric,
                     phonemes=note.Phonemes,
                     languageId,
-                    phonemeTicks=note.PhonemeTicks.Length==0?null:note.PhonemeTicks
+                    phonemeTicks=note.PhonemeTicks.Length==0?null:note.PhonemeTicks,
+                    vibrato=new{ai=Preferences.Default.VocaloidAiTuningAssist}
                 });
             }
             if(nativeNotes.Count>0)

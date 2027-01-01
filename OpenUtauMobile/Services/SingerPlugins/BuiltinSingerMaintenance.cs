@@ -33,9 +33,12 @@ namespace OpenUtauMobile.Services.SingerPlugins
             if (!CanUninstall(singer)) throw new InvalidOperationException("此歌手的维护操作由提供方管理。");
             string path = Path.GetFullPath(singer.Location);
             bool inside = false;
-            foreach (string root in PathManager.Inst.SingersPaths)
-                if (path.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar,
-                    InstallPaths.Comparison)) inside = true;
+            foreach (string root in PathManager.Inst.SingersPaths.Append(PathManager.Inst.VocaloidVoicebanksPath))
+            {
+                string normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+                if (path.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, InstallPaths.Comparison))
+                    inside = true;
+            }
             if (!inside) throw new IOException("不能卸载歌手根目录或目录外的内容。");
             await SingerDiscoveryService.Instance.MaintainAsync(() => Task.Run(() =>
                 {

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   ios-arm64:
     name: Compile native engines and OpenFlat iOS app
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer

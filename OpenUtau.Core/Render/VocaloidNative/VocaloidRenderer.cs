@@ -20,7 +20,7 @@ public abstract class VocaloidRendererBase : IRenderer
     private static readonly ConcurrentQueue<((USingerType SingerType,ulong Hash) Key,RenderPitchResult Value)> pitchCacheOrder=new();
     private const int PitchCacheLimit=128;
 
-    private sealed record ScoreNote(int Index,double StartMs,double EndMs,int Pitch,string Lyric,string Phonemes);
+    private sealed record ScoreNote(int Index,double StartMs,double EndMs,int Pitch,string Lyric,string Phonemes,int[] PhonemeTicks);
     private sealed record ScoreBatch(double AnchorMs,double EndMs,string[] Scores);
 
     public abstract USingerType SingerType {get;}
@@ -33,7 +33,7 @@ public abstract class VocaloidRendererBase : IRenderer
 
     public RenderResult Layout(RenderPhrase phrase)
     {
-        ScoreBatch batch=CreateScores(phrase,phrase.singer as VocaloidSinger);
+        ScoreBatch batch=CreateScores(phrase,phrase.singer as VocaloidSinger,IsV6);
         if(batch.Scores.Length==0)
         {
             return new RenderResult
@@ -58,7 +58,7 @@ public abstract class VocaloidRendererBase : IRenderer
     {
         if(phrase.singer is not VocaloidSinger singer||singer.SingerType!=SingerType)
             throw new InvalidOperationException($"{RendererName} requires a matching native VOCALOID singer.");
-        ScoreBatch batch=CreateScores(phrase,singer);
+        ScoreBatch batch=CreateScores(phrase,singer,IsV6);
         var result=new RenderResult
         {
             positionMs=batch.Scores.Length==0?phrase.positionMs:batch.AnchorMs,
@@ -127,7 +127,7 @@ public abstract class VocaloidRendererBase : IRenderer
         return result;
     }
 
-    private static ScoreBatch CreateScores(RenderPhrase phrase,VocaloidSinger? singer)
+    private static ScoreBatch CreateScores(RenderPhrase phrase,VocaloidSinger? singer,bool isV6)
     {
         // Keep the original phrase note index. RenderPhrase.phones references
         // noteIndex in the unfiltered phrase.notes array; filtering first and
@@ -143,7 +143,8 @@ public abstract class VocaloidRendererBase : IRenderer
                     .Where(phone=>phone.noteIndex==index)
                     .OrderBy(phone=>phone.position)
                     .Select(phone=>phone.phoneme)
-                    .Where(phoneme=>!string.IsNullOrWhiteSpace(phoneme)))))
+                    .Where(phoneme=>!string.IsNullOrWhiteSpace(phoneme))),
+                BuildPhonemeTicks(phrase,note,index,isV6)))
             .Where(note=>note.EndMs>note.StartMs&&note.Index>=0&&note.Pitch>=0&&note.Pitch<=127)
             .OrderBy(note=>note.StartMs)
             .ThenBy(note=>note.EndMs)
@@ -196,7 +197,8 @@ public abstract class VocaloidRendererBase : IRenderer
                     pitch=note.Pitch,
                     lyric=note.Lyric,
                     phonemes=note.Phonemes,
-                    languageId
+                    languageId,
+                    phonemeTicks=isV6||note.PhonemeTicks.Length==0?null:note.PhonemeTicks
                 });
             }
             if(nativeNotes.Count>0)
@@ -216,6 +218,26 @@ public abstract class VocaloidRendererBase : IRenderer
             }
         }
         return new ScoreBatch(anchorMs,endMs,scores.ToArray());
+    }
+
+    // VOCALOID 7 accepts per-phoneme onset hints. Preserve OpenFlat's edited
+    // phoneme positions as offsets from each note, in the native score tick grid.
+    // VOCALOID 6's score schema does not expose this field, so it remains lyric/G2P driven.
+    private static int[] BuildPhonemeTicks(RenderPhrase phrase,RenderNote note,int noteIndex,bool isV6)
+    {
+        if(isV6)return Array.Empty<int>();
+        double noteStartMs=phrase.timeAxis.TickPosToMsPos(phrase.position+note.position);
+        var result=new List<int>();
+        foreach(RenderPhone phone in phrase.phones
+            .Where(phone=>phone.noteIndex==noteIndex)
+            .OrderBy(phone=>phone.position))
+        {
+            if(string.IsNullOrWhiteSpace(phone.phoneme))continue;
+            double phoneMs=phrase.timeAxis.TickPosToMsPos(phrase.position+phone.position);
+            long offset=(long)Math.Round((phoneMs-noteStartMs)*EngineTicksPerMs);
+            result.Add((int)Math.Clamp(offset,0,int.MaxValue-1440));
+        }
+        return result.ToArray();
     }
 
     private static void TryBuildPitchEdit(RenderPhrase phrase,double anchorMs,out float[]? values,out long[]? ticks)

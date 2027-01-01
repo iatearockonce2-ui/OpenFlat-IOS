@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Text.Json;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
@@ -133,6 +135,11 @@ internal static class Vocaloid7Native
         string scoreJson,
         string? nativeDirectory = null)
     {
+        // The native English G2P frontend reads this bundled data file when a
+        // note has no explicit phoneme hint. Detect the missing dependency here,
+        // before entering native code, and explain exactly how to fix the install.
+        ValidateG2pDependencies(scoreJson, nativeDirectory);
+
         NativeRender native = default;
         IntPtr error;
         try
@@ -167,6 +174,50 @@ internal static class Vocaloid7Native
         finally
         {
             RenderFree(ref native);
+        }
+    }
+
+    private static void ValidateG2pDependencies(string scoreJson, string? nativeDirectory)
+    {
+        using JsonDocument score = JsonDocument.Parse(scoreJson);
+        if (!score.RootElement.TryGetProperty("notes", out JsonElement notes)
+            || notes.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        bool needsEnglishDictionary = notes.EnumerateArray().Any(note =>
+        {
+            int language = note.TryGetProperty("languageId", out JsonElement id)
+                && id.TryGetInt32(out int value)
+                    ? value
+                    : score.RootElement.TryGetProperty("languageId", out JsonElement scoreId)
+                        && scoreId.TryGetInt32(out int scoreLanguage)
+                            ? scoreLanguage
+                            : 0;
+            bool hasHint = note.TryGetProperty("phonemes", out JsonElement phonemes)
+                && phonemes.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(phonemes.GetString());
+            return language == 1 && !hasHint;
+        });
+
+        if (!needsEnglishDictionary)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(nativeDirectory))
+        {
+            throw new InvalidOperationException(
+                "VOCALOID 7 English phonemization requires the native dependency folder, but no dependency path was provided.");
+        }
+
+        string dictionary = Path.Combine(nativeDirectory, "G2PAManager_ENG.dll");
+        if (!File.Exists(dictionary))
+        {
+            throw new FileNotFoundException(
+                "VOCALOID 7 cannot phonemize English lyrics because G2PAManager_ENG.dll is missing from the native dependency folder. Restore the complete VOCALOID 7 runtime dependencies and try again.",
+                dictionary);
         }
     }
 

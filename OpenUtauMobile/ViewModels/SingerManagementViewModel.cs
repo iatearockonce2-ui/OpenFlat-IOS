@@ -192,8 +192,28 @@ namespace OpenUtauMobile.ViewModels
 
             await Task.Run(() =>
             {
-                try { Directory.Move(source, destination); }
-                catch (IOException) { CopyVoicebankDirectory(source, destination); }
+                try
+                {
+                    Directory.Move(source, destination);
+                }
+                catch (IOException)
+                {
+                    // Stage a cross-volume copy beside the final destination. A
+                    // failed copy must never leave a half-installed bank that the
+                    // discovery scanner could mistake for a valid installation.
+                    string staging = destination + ".installing-" + Guid.NewGuid().ToString("N");
+                    try
+                    {
+                        CopyVoicebankDirectory(source, staging);
+                        Directory.Move(staging, destination);
+                    }
+                    catch
+                    {
+                        try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); }
+                        catch { }
+                        throw;
+                    }
+                }
             }, lifetime.Token);
             await SingerDiscoveryService.Instance.RefreshAsync(lifetime.Token);
         }

@@ -230,8 +230,12 @@ pub unsafe extern "C" fn vocaloid6_render(
             .map_err(|e| format!("VOCALOID6 notes JSON: {e}"))?;
         let positions_json = serde_json::to_string(&rendered.positions)
             .map_err(|e| format!("VOCALOID6 positions JSON: {e}"))?;
-        let notes_json = CString::new(notes_json).map_err(|e| e.to_string())?.into_raw();
-        let positions_json = CString::new(positions_json).map_err(|e| e.to_string())?.into_raw();
+        // Construct both owned C strings before transferring either allocation
+        // across the FFI boundary. If the second conversion fails (for example,
+        // because it contains an interior NUL), the first CString is then dropped
+        // normally instead of leaking its raw allocation.
+        let notes_json = CString::new(notes_json).map_err(|e| e.to_string())?;
+        let positions_json = CString::new(positions_json).map_err(|e| e.to_string())?;
         let (samples, sample_count) = into_raw_slice(rendered.samples);
         let (pitches, pitch_count) = into_raw_slice(rendered.pitches);
         Ok(Vocaloid6Render {
@@ -240,8 +244,8 @@ pub unsafe extern "C" fn vocaloid6_render(
             pitches,
             pitch_count,
             pitch_frame_ms: rendered.pitch_frame_ms,
-            notes_json,
-            positions_json,
+            notes_json: notes_json.into_raw(),
+            positions_json: positions_json.into_raw(),
         })
     }));
 

@@ -203,7 +203,7 @@ public abstract class VocaloidRendererBase : IRenderer
                     lyric=note.Lyric,
                     phonemes=note.Phonemes,
                     languageId,
-                    phonemeTicks=isV6||note.PhonemeTicks.Length==0?null:note.PhonemeTicks
+                    phonemeTicks=note.PhonemeTicks.Length==0?null:note.PhonemeTicks
                 });
             }
             if(nativeNotes.Count>0)
@@ -225,12 +225,12 @@ public abstract class VocaloidRendererBase : IRenderer
         return new ScoreBatch(anchorMs,endMs,scores.ToArray());
     }
 
-    // VOCALOID 7 accepts per-phoneme onset hints. Preserve OpenFlat's edited
-    // phoneme positions as offsets from each note, in the native score tick grid.
-    // VOCALOID 6's score schema does not expose this field, so it remains lyric/G2P driven.
+    // Both native VOCALOID score schemas accept per-phoneme onset hints. Preserve
+    // OpenFlat's edited phoneme positions as offsets from each note, in the native
+    // score tick grid. The native language converter expands model tokens while
+    // retaining their source-token timing association.
     private static int[] BuildPhonemeTicks(RenderPhrase phrase,RenderNote note,int noteIndex,bool isV6)
     {
-        if(isV6)return Array.Empty<int>();
         double noteStartMs=phrase.timeAxis.TickPosToMsPos(phrase.position+note.position);
         var result=new List<int>();
         foreach(RenderPhone phone in phrase.phones

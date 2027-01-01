@@ -195,17 +195,26 @@ public abstract class VocaloidRendererBase : IRenderer
                     end=Math.Min(end,nextStart);
                 }
                 if(end<=start)continue;
-                nativeNotes.Add(new
+                // The V6 bridge's NoteInput schema currently accepts only lyric,
+                // phonemes and language fields; it silently ignores V7-only vibrato
+                // and phoneme timing hints. Do not serialize controls the engine
+                // cannot consume. V7 accepts both fields in its native ScoreNote.
+                var nativeNote = new Dictionary<string, object>
                 {
-                    startTick=start,
-                    durationTick=end-start,
-                    pitch=note.Pitch,
-                    lyric=note.Lyric,
-                    phonemes=note.Phonemes,
-                    languageId,
-                    phonemeTicks=note.PhonemeTicks.Length==0?null:note.PhonemeTicks,
-                    vibrato=new{ai=Preferences.Default.VocaloidAiTuningAssist}
-                });
+                    ["startTick"] = start,
+                    ["durationTick"] = end - start,
+                    ["pitch"] = note.Pitch,
+                    ["lyric"] = note.Lyric,
+                    ["phonemes"] = note.Phonemes,
+                    ["languageId"] = languageId
+                };
+                if (!isV6)
+                {
+                    if (note.PhonemeTicks.Length > 0)
+                        nativeNote["phonemeTicks"] = note.PhonemeTicks;
+                    nativeNote["vibrato"] = new { ai = Preferences.Default.VocaloidAiTuningAssist };
+                }
+                nativeNotes.Add(nativeNote);
             }
             if(nativeNotes.Count>0)
             {

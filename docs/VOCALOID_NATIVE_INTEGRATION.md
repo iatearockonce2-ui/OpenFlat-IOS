@@ -123,3 +123,6 @@ The native VOCALOID 7 score adapter now forwards OpenFlat's per-phoneme onset po
 
 Pitch bends and vibrato already represented in OpenFlat's phrase pitch grid are forwarded through the native pitch contour when a phrase is monophonic. Polyphonic phrases are split into native monophonic lanes and mixed; a single pitch contour is deliberately not applied across multiple simultaneous lanes. Native V7 AI note parameters and controller names still require a verified mapping to OpenFlat expression descriptors before they can be exposed as editable controls. Unsupported mappings are not fabricated.
 
+### Supported OpenFlat expression data
+
+The native renderer advertises OpenFlat's DYN expression because the phrase builder samples it into `RenderPhrase.dynamics` and the render pipeline applies that gain curve to the completed audio. Pitch bends and vibrato already present in the phrase pitch grid are forwarded as the native pitch contour. Other expression descriptors remain unadvertised until their ranges and semantics can be mapped to the native V6/V7 controls without guessing. In particular, V7's `S5Air`, `S5Character`, and AI note-expression fields are not automatically equivalent to OpenFlat BRE/GEN or note-level controls.

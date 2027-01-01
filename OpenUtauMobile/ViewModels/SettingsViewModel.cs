@@ -658,6 +658,9 @@ public partial class SettingsViewModel : NavigateViewModelBase, IDisposable
     /// <summary>渲染时是否跳过静音轨道。</summary>
     [Reactive] public bool SkipRenderingMutedTracks { get; set; }
 
+    /// <summary>Enable the native VOCALOID AI vibrato assistance supported by V6/V7.</summary>
+    [Reactive] public bool VocaloidAiTuningAssist { get; set; }
+
     /// <summary>在编曲分片内显示乐句渲染进度。</summary>
     [Reactive] public bool RenderStatusInTrackBar { get; set; }
 
@@ -1618,6 +1621,7 @@ public partial class SettingsViewModel : NavigateViewModelBase, IDisposable
         DiffSingerLangCodeHide = Preferences.Default.DiffSingerLangCodeHide;
         MergePhrasesSec = Preferences.Default.MergePhrasesSec;
         SkipRenderingMutedTracks = Preferences.Default.SkipRenderingMutedTracks;
+        VocaloidAiTuningAssist = Preferences.Default.VocaloidAiTuningAssist;
         PreRenderEnabled = Preferences.Default.PreRender;
         RenderStatusInTrackBar = Preferences.Default.RenderStatusInTrackBar;
         PlaySineWhenNoSinger = Preferences.Default.PlaySineWhenNoSinger;
@@ -1633,6 +1637,8 @@ public partial class SettingsViewModel : NavigateViewModelBase, IDisposable
             value => Preferences.Default.DiffSingerLangCodeHide = value);
         SaveSetting(this.WhenAnyValue(x => x.SkipRenderingMutedTracks),
             value => Preferences.Default.SkipRenderingMutedTracks = value);
+        SaveSetting(this.WhenAnyValue(x => x.VocaloidAiTuningAssist),
+            value => Preferences.Default.VocaloidAiTuningAssist = value);
         this.WhenAnyValue(x => x.MergePhrasesSec)
             .Skip(1)
             .Subscribe(value =>

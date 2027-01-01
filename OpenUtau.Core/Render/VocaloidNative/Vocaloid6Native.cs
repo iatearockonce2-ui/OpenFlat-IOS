@@ -37,7 +37,7 @@ internal static class Vocaloid6Native
 
         protected override bool ReleaseHandle()
         {
-            Close(handle);
+            NativeClose(handle);
             return true;
         }
     }
@@ -69,7 +69,7 @@ internal static class Vocaloid6Native
         out IntPtr error);
 
     [DllImport(Library, EntryPoint = "vocaloid6_close", CallingConvention = CallingConvention.Cdecl)]
-    private static extern void Close(IntPtr engine);
+    private static extern void NativeClose(IntPtr engine);
 
     [DllImport(Library, EntryPoint = "vocaloid6_render", CallingConvention = CallingConvention.Cdecl)]
     private static extern int Render(

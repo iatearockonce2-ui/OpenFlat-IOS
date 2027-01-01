@@ -20,7 +20,7 @@ public abstract class VocaloidRendererBase : IRenderer
     private static readonly ConcurrentQueue<((USingerType SingerType,ulong Hash) Key,RenderPitchResult Value)> pitchCacheOrder=new();
     private const int PitchCacheLimit=128;
 
-    private sealed record ScoreNote(double StartMs,double EndMs,int Pitch,string Lyric);
+    private sealed record ScoreNote(int Index,double StartMs,double EndMs,int Pitch,string Lyric,string Phonemes);
     private sealed record ScoreBatch(double AnchorMs,double EndMs,string[] Scores);
 
     public abstract USingerType SingerType {get;}
@@ -131,10 +131,16 @@ public abstract class VocaloidRendererBase : IRenderer
     {
         var notes=phrase.notes
             .Where(note=>note.duration>0&&note.tone>=0&&note.tone<=127)
-            .Select(note=>new ScoreNote(
+            .Select((note,index)=>new ScoreNote(
+                index,
                 phrase.timeAxis.TickPosToMsPos(phrase.position+note.position),
                 phrase.timeAxis.TickPosToMsPos(phrase.position+note.position+note.duration),
-                note.tone,note.lyric??string.Empty))
+                note.tone,note.lyric??string.Empty,
+                string.Join(" ",phrase.phones
+                    .Where(phone=>phone.noteIndex==index)
+                    .OrderBy(phone=>phone.position)
+                    .Select(phone=>phone.phoneme)
+                    .Where(phoneme=>!string.IsNullOrWhiteSpace(phoneme)))))
             .Where(note=>note.EndMs>note.StartMs)
             .OrderBy(note=>note.StartMs)
             .ThenBy(note=>note.EndMs)
@@ -186,7 +192,7 @@ public abstract class VocaloidRendererBase : IRenderer
                     durationTick=end-start,
                     pitch=note.Pitch,
                     lyric=note.Lyric,
-                    phonemes=string.Empty,
+                    phonemes=note.Phonemes,
                     languageId
                 });
             }

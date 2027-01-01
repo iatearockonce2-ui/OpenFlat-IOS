@@ -332,16 +332,30 @@ internal static class VocaloidSingerLoader
     private static IEnumerable<string> EnumerateDirectories(string root)
     {
         var pending=new Stack<(string path,int depth)>(); pending.Push((root,0)); int visited=0;
-        while(pending.Count>0&&visited++<10000)
+        while(pending.Count>0)
         {
+            if(visited++>=10000)
+            {
+                Log.Warning("VOCALOID6 discovery stopped after 10000 directories under {Root}; some voicebanks may not have been scanned",root);
+                yield break;
+            }
             var (directory,depth)=pending.Pop();
-            if(depth>8) continue;
             yield return directory;
-            if(depth==8) continue;
             string[] children;
-            try { children=Directory.GetDirectories(directory); } catch { continue; }
+            try { children=Directory.GetDirectories(directory); }
+            catch(Exception exception)
+            {
+                Log.Warning(exception,"Could not inspect VOCALOID6 discovery directory {Directory}",directory);
+                continue;
+            }
+            if(depth>=8)
+            {
+                if(children.Length>0)
+                    Log.Warning("VOCALOID6 discovery reached its maximum depth of 8 at {Directory}; nested voicebanks may not have been scanned",directory);
+                continue;
+            }
             foreach(string child in children)
-                try { if((File.GetAttributes(child)&FileAttributes.ReparsePoint)==0) pending.Push((child,depth+1)); } catch { }
+                try { if((File.GetAttributes(child)&FileAttributes.ReparsePoint)==0) pending.Push((child,depth+1)); } catch(Exception exception) { Log.Debug(exception,"Could not inspect VOCALOID6 directory entry {Directory}",child); }
         }
     }
 
@@ -364,14 +378,38 @@ internal static class VocaloidSingerLoader
     private static IEnumerable<string> EnumerateManifests(string root)
     {
         var pending=new Stack<(string path,int depth)>(); pending.Push((root,0)); int visited=0;
-        while(pending.Count>0&&visited++<10000)
+        while(pending.Count>0)
         {
-            var (dir,depth)=pending.Pop(); if(depth>8) continue;
-            string[] files; try { files=Directory.GetFiles(dir).Where(path=>Path.GetExtension(path).Equals(".vmanifest",StringComparison.OrdinalIgnoreCase)).ToArray(); } catch { files=Array.Empty<string>(); }
+            if(visited++>=10000)
+            {
+                Log.Warning("VOCALOID7 discovery stopped after 10000 directories under {Root}; some manifests may not have been scanned",root);
+                yield break;
+            }
+            var (dir,depth)=pending.Pop();
+            string[] files;
+            try { files=Directory.GetFiles(dir).Where(path=>Path.GetExtension(path).Equals(".vmanifest",StringComparison.OrdinalIgnoreCase)).ToArray(); }
+            catch(Exception exception)
+            {
+                Log.Warning(exception,"Could not inspect VOCALOID7 manifest directory {Directory}",dir);
+                files=Array.Empty<string>();
+            }
             foreach(string file in files) yield return file;
-            if(depth==8) continue;
-            string[] children; try { children=Directory.GetDirectories(dir); } catch { continue; }
-            foreach(string child in children) try { if((File.GetAttributes(child)&FileAttributes.ReparsePoint)==0) pending.Push((child,depth+1)); } catch { }
+            string[] children;
+            try { children=Directory.GetDirectories(dir); }
+            catch(Exception exception)
+            {
+                Log.Warning(exception,"Could not inspect VOCALOID7 directory {Directory}",dir);
+                continue;
+            }
+            if(depth>=8)
+            {
+                if(children.Length>0)
+                    Log.Warning("VOCALOID7 discovery reached its maximum depth of 8 at {Directory}; nested manifests may not have been scanned",dir);
+                continue;
+            }
+            foreach(string child in children)
+                try { if((File.GetAttributes(child)&FileAttributes.ReparsePoint)==0) pending.Push((child,depth+1)); }
+                catch(Exception exception) { Log.Debug(exception,"Could not inspect VOCALOID7 directory entry {Directory}",child); }
         }
     }
     private static V7Manifest ReadManifest(string path)

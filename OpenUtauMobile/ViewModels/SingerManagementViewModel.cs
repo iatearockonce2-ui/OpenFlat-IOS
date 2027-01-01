@@ -170,6 +170,19 @@ namespace OpenUtauMobile.ViewModels
         {
             string source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourcePath));
             if (!Directory.Exists(source)) throw new DirectoryNotFoundException(source);
+
+            // OpenV7 resolves the shared VOCALOID7.vtmg relative to each bank:
+            // <VOCALOID7 root>/VoiceBank/<bank>/../../Model/VOCALOID7.vtmg.
+            // If the user picked a bank folder or the VoiceBank folder, import
+            // the enclosing VOCALOID7 root so the sibling Model directory is
+            // retained. Copying only the bank produces an entry that scans but
+            // cannot render.
+            string? v7Root = FindVocaloid7Root(source);
+            if (v7Root != null) source = v7Root;
+            else if (ContainsVocaloid7Manifest(source))
+                throw new IOException(
+                    "This VOCALOID 7 bank depends on shared model files. Select the VOCALOID7 folder containing both VoiceBank and Model, or place that complete folder in the VOCALOID voicebank directory.");
+
             string[] roots = PathManager.Inst.SingersPaths
                 .Append(PathManager.Inst.VocaloidVoicebanksPath)
                 .Select(Path.GetFullPath).ToArray();
@@ -219,6 +232,44 @@ namespace OpenUtauMobile.ViewModels
                 }
             }, lifetime.Token);
             await SingerDiscoveryService.Instance.RefreshAsync(lifetime.Token);
+        }
+
+        private static bool ContainsVocaloid7Manifest(string directory)
+        {
+            try
+            {
+                return Directory.GetFiles(directory, "*.vmanifest", SearchOption.AllDirectories).Length > 0;
+            }
+            catch
+            {
+                return Directory.GetFiles(directory, "*.vmanifest", SearchOption.TopDirectoryOnly).Length > 0;
+            }
+        }
+
+        private static string? FindVocaloid7Root(string selectedDirectory)
+        {
+            DirectoryInfo? current = new DirectoryInfo(Path.GetFullPath(selectedDirectory));
+            for (int depth = 0; current != null && depth < 6; depth++, current = current.Parent)
+            {
+                string candidate = current.FullName;
+                string voiceBank = Path.Combine(candidate, "VoiceBank");
+                string model = Path.Combine(candidate, "Model");
+                string sharedTimingModel = Path.Combine(model, "VOCALOID7.vtmg");
+                if (!Directory.Exists(voiceBank) || !Directory.Exists(model) || !File.Exists(sharedTimingModel))
+                    continue;
+
+                try
+                {
+                    if (Directory.GetFiles(voiceBank, "*.vmanifest", SearchOption.AllDirectories).Length > 0)
+                        return candidate;
+                }
+                catch
+                {
+                    // A restricted or partially readable tree is not a valid
+                    // complete import root; let the caller show the setup hint.
+                }
+            }
+            return null;
         }
 
         private static bool IsSameOrChild(string path, string root)

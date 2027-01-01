@@ -38,11 +38,31 @@ internal sealed class VocaloidSinger : USinger, IDisposable
     public override string Location => location;
     public override string Voice => voiceType;
     public override string Version => version;
-    public override string OtherInfo => singerType == USingerType.Vocaloid6 ? "VOCALOID6" : "VOCALOID7";
-    public override IList<string> Errors => Array.Empty<string>();
+    public override string OtherInfo
+    {
+        get
+        {
+            string generation = singerType == USingerType.Vocaloid6 ? "VOCALOID 6" : "VOCALOID 7";
+            string languages = string.Join(", ", supportedLanguages.Distinct().Select(LanguageName));
+            string styles = string.IsNullOrWhiteSpace(voiceType) ? string.Empty : $" · {voiceType}";
+            string versionInfo = string.IsNullOrWhiteSpace(version) ? string.Empty : $" · {version}";
+            return $"{generation}{versionInfo}{styles} · {languages}";
+        }
+    }
+    public override IList<string> Errors => Directory.Exists(location)
+        ? Array.Empty<string>()
+        : new[] { "The voicebank folder is missing. Reinstall or relink this voicebank." };
     public override IList<USubbank> Subbanks => Array.Empty<USubbank>();
     internal int NativeLanguageId => languageId;
     internal bool SupportsLanguage(int id)=>supportedLanguages.Contains(id);
+
+    private static string LanguageName(int id) => id switch
+    {
+        0 => "Japanese",
+        1 => "English",
+        4 => "Mandarin",
+        _ => $"Language {id}"
+    };
 
     public override void EnsureLoaded()
     {

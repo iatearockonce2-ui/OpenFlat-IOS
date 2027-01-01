@@ -129,8 +129,11 @@ public abstract class VocaloidRendererBase : IRenderer
 
     private static ScoreBatch CreateScores(RenderPhrase phrase,VocaloidSinger? singer)
     {
+        // Keep the original phrase note index. RenderPhrase.phones references
+        // noteIndex in the unfiltered phrase.notes array; filtering first and
+        // assigning new indices silently attached phonemes to the wrong notes
+        // whenever an earlier rest/invalid note was removed.
         var notes=phrase.notes
-            .Where(note=>note.duration>0&&note.tone>=0&&note.tone<=127)
             .Select((note,index)=>new ScoreNote(
                 index,
                 phrase.timeAxis.TickPosToMsPos(phrase.position+note.position),
@@ -141,7 +144,7 @@ public abstract class VocaloidRendererBase : IRenderer
                     .OrderBy(phone=>phone.position)
                     .Select(phone=>phone.phoneme)
                     .Where(phoneme=>!string.IsNullOrWhiteSpace(phoneme)))))
-            .Where(note=>note.EndMs>note.StartMs)
+            .Where(note=>note.EndMs>note.StartMs&&note.Index>=0&&note.Pitch>=0&&note.Pitch<=127)
             .OrderBy(note=>note.StartMs)
             .ThenBy(note=>note.EndMs)
             .ToArray();

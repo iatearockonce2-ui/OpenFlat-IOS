@@ -55,3 +55,32 @@ jobs:
           --runtime ios-arm64
           -p:EnableCodeSigning=false
           --verbosity minimal
+
+      - name: Publish unsigned iOS IPA
+        run: |
+          dotnet publish OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj \
+            --configuration Release \
+            --framework net10.0-ios \
+            --runtime ios-arm64 \
+            -p:BuildIpa=true \
+            -p:EnableCodeSigning=false \
+            -p:Codesign=false \
+            --verbosity minimal
+
+          mkdir -p artifacts
+          IPA_PATH="$(find OpenUtauMobile.iOS/bin/Release -type f -name '*.ipa' -print -quit)"
+          if [ -z "$IPA_PATH" ]; then
+            echo "::error::dotnet publish completed but no IPA was produced."
+            find OpenUtauMobile.iOS/bin/Release -maxdepth 6 -type f | sort | tail -100
+            exit 1
+          fi
+          cp "$IPA_PATH" artifacts/OpenFlat-iOS-unsigned.ipa
+          shasum -a 256 artifacts/OpenFlat-iOS-unsigned.ipa
+
+      - name: Upload unsigned iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenFlat-iOS-unsigned-IPA
+          path: artifacts/OpenFlat-iOS-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14

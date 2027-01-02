@@ -65,11 +65,11 @@ workflows:
           bazel --version
 
           if ! command -v rustup >/dev/null 2>&1; then
-            brew install rustup-init
-            rustup-init -y --no-modify-path
+            brew install rustup
           fi
-          source "$HOME/.cargo/env"
-          echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> "$CM_ENV"
+          RUSTUP_BIN="$(brew --prefix rustup)/bin"
+          export PATH="$RUSTUP_BIN:$HOME/.cargo/bin:$PATH"
+          echo "export PATH=\"$RUSTUP_BIN:$HOME/.cargo/bin:\$PATH\"" >> "$CM_ENV"
           rustup toolchain install stable
           rustup default stable
           rustup target add aarch64-apple-ios

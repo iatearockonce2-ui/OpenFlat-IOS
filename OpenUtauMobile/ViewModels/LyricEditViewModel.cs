@@ -186,7 +186,7 @@ public class LyricEditViewModel : PopupViewModelBase, IDisposable
         string phoneticSource)
     {
         List<LyricSuggestion> suggestions = [];
-        HashSet<string> seenAliases = [with(StringComparer.Ordinal)];
+        HashSet<string> seenAliases = new(StringComparer.Ordinal);
 
         // 尝试使用歌词助手转换歌词
         if (!string.IsNullOrEmpty(lyric) && helper != null)

@@ -240,7 +240,7 @@ public static class PluginManagementService
 
     private static HashSet<string> ReadPendingDeletions()
     {
-        return [with(Preferences.Default.PendingPluginDeletions ?? [], PathComparer)];
+        return new HashSet<string>(Preferences.Default.PendingPluginDeletions ?? [], PathComparer);
     }
 
     /// <summary>仅在保存成功后发布新列表，保存失败保留原有状态并传播实际异常。</summary>

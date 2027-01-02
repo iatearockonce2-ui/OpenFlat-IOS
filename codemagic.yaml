@@ -69,6 +69,7 @@ workflows:
             rustup-init -y --no-modify-path
           fi
           source "$HOME/.cargo/env"
+          echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> "$CM_ENV"
           rustup toolchain install stable
           rustup default stable
           rustup target add aarch64-apple-ios

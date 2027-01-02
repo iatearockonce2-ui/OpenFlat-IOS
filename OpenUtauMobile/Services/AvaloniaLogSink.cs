@@ -95,7 +95,7 @@ internal sealed class AvaloniaLogSink : ILogSink
         private const int MaxEvents = 20;
         private const long WindowMilliseconds = 30_000;
         private readonly Lock _gate = new();
-        private readonly HashSet<(string Area, string Template)> _seen = [with(MaxEvents)];
+        private readonly HashSet<(string Area, string Template)> _seen = new(MaxEvents);
         private long _startedAt = Environment.TickCount64;
         private long _suppressedCount;
 

@@ -37,7 +37,7 @@ public static class PluginActivationService
         {
             await Dispatcher.UIThread.InvokeAsync(async () =>
             {
-                HashSet<string> paths = [with(Preferences.Default.EnabledPlugins, PathComparer)];
+                HashSet<string> paths = new(Preferences.Default.EnabledPlugins, PathComparer);
                 if (enabled) paths.Add(normalized);
                 else paths.Remove(normalized);
                 List<string> saved = [.. paths.Order(PathComparer)];
@@ -53,7 +53,7 @@ public static class PluginActivationService
         IReadOnlyList<PluginFileEntry> files = await Task.Run(PluginManagementService.ListFiles);
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            startupPaths = [with(Preferences.Default.EnabledPlugins, PathComparer)];
+            startupPaths = new HashSet<string>(Preferences.Default.EnabledPlugins, PathComparer);
         });
         HashSet<Guid> disabled = [];
         foreach (PluginFileEntry file in files)

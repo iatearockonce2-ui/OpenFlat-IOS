@@ -1,59 +1,76 @@
+
 workflows:
   ios-arm64-unsigned:
-    name: OpenFlat iOS - VOCALOID 6/7 (Unsigned IPA)
-    instance_type: mac_mini_m2
+    name: OpenFlat iOS ARM64 unsigned IPA (VOCALOID 6/7)
     max_build_duration: 120
+    instance_type: mac_mini_m2
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: feature/vocaloid6-7-ios
+          include: true
+          source: true
+      cancel_previous_builds: false
 
     environment:
       xcode: 26.3
       vars:
         DOTNET_VERSION: "10.0.202"
         CONFIGURATION: Release
-      cache:
-        cache_paths:
-          - $HOME/.nuget/packages
-          - $HOME/.cargo
-          - $HOME/.cache/bazelisk
+        AVALONIA_TELEMETRY_OPTOUT: "1"
+        DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+        DOTNET_NOLOGO: "1"
+        CARGO_BUILD_TARGET: aarch64-apple-ios
+
+    cache:
+      cache_paths:
+        - $HOME/.nuget/packages
+        - $HOME/.cargo/registry
+        - $HOME/.cargo/git
+        - $HOME/Library/Caches/bazelisk
 
     scripts:
       - name: Initialize repository submodules
         script: |
-          set -e
+          set -euo pipefail
           git submodule sync --recursive
           git submodule update --init --recursive
-
           test -f native/rynthvx/native/openv7/include/openv7/capi.h
           test -f native/rynthvx/native/freeloid/engines/v6/Cargo.toml
 
       - name: Install pinned .NET SDK
         script: |
-          set -e
-          curl -fsSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh
-          bash dotnet-install.sh \
-            --version "$DOTNET_VERSION" \
-            --install-dir "$HOME/.dotnet"
+          set -euo pipefail
+          mkdir -p "$HOME/.dotnet"
+          curl -fsSL https://dot.net/v1/dotnet-install.sh -o "$CM_BUILD_DIR/dotnet-install.sh"
+          bash "$CM_BUILD_DIR/dotnet-install.sh" --version "$DOTNET_VERSION" --install-dir "$HOME/.dotnet"
+
+          echo 'export DOTNET_ROOT="$HOME/.dotnet"' >> "$CM_ENV"
+          echo 'export PATH="$HOME/.dotnet:$HOME/.dotnet/tools:$PATH"' >> "$CM_ENV"
 
           export DOTNET_ROOT="$HOME/.dotnet"
-          export PATH="$DOTNET_ROOT:$PATH"
-
-          echo "export DOTNET_ROOT=\"$DOTNET_ROOT\"" >> "$CM_ENV"
-          echo "export PATH=\"$DOTNET_ROOT:\$PATH\"" >> "$CM_ENV"
+          export PATH="$HOME/.dotnet:$HOME/.dotnet/tools:$PATH"
 
           dotnet --info
+          test "$(dotnet --version)" = "$DOTNET_VERSION"
 
       - name: Install native build toolchains
         script: |
-          set -e
+          set -euo pipefail
 
           brew install bazelisk python@3.13
 
           PYTHON_BIN="$(brew --prefix python@3.13)/bin"
-          export PATH="$PYTHON_BIN:$PATH"
-          echo "export PATH=\"$PYTHON_BIN:\$PATH\"" >> "$CM_ENV"
+          mkdir -p "$HOME/.local/bin"
+          ln -sf "$(command -v bazelisk)" "$HOME/.local/bin/bazel"
 
-          if ! command -v bazel >/dev/null 2>&1; then
-            ln -sf "$(brew --prefix bazelisk)/bin/bazelisk" /usr/local/bin/bazel
-          fi
+          echo "export PATH=\"$PYTHON_BIN:$HOME/.local/bin:\$PATH\"" >> "$CM_ENV"
+          export PATH="$PYTHON_BIN:$HOME/.local/bin:$PATH"
+
+          python3 --version
+          bazel --version
 
           if ! command -v rustup >/dev/null 2>&1; then
             brew install rustup
@@ -61,78 +78,133 @@ workflows:
 
           RUSTUP_BIN="$(brew --prefix rustup)/bin"
           export PATH="$RUSTUP_BIN:$HOME/.cargo/bin:$PATH"
-          echo "export PATH=\"$RUSTUP_BIN:\$HOME/.cargo/bin:\$PATH\"" >> "$CM_ENV"
+
+          echo "export PATH=\"$RUSTUP_BIN:$HOME/.cargo/bin:\$PATH\"" >> "$CM_ENV"
 
           rustup toolchain install stable
           rustup default stable
           rustup target add aarch64-apple-ios
 
-          rustc --version
           cargo --version
-          bazel --version
-          python3 --version
+          rustc --version
 
-      - name: Restore iOS workloads
+      - name: Restore pinned iOS workloads
         script: |
-          set -e
-          export DOTNET_ROOT="$HOME/.dotnet"
-          export PATH="$DOTNET_ROOT:$PATH"
-
-          dotnet workload restore OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj
-
-      - name: Build unsigned iOS IPA
-        script: |
-          set -e
+          set -euo pipefail
 
           export DOTNET_ROOT="$HOME/.dotnet"
-          export PATH="$DOTNET_ROOT:$PATH"
+          export PATH="$HOME/.dotnet:$HOME/.dotnet/tools:$PATH"
 
-          mkdir -p artifacts/ios-arm64
-          mkdir -p artifacts/ios-arm64-logs
+          dotnet workload restore OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj --verbosity minimal
+
+      - name: Build and package unsigned iOS IPA
+        script: |
+          set -euo pipefail
+
+          export DOTNET_ROOT="$HOME/.dotnet"
+          export RUSTUP_HOME="$HOME/.rustup"
+          export CARGO_HOME="$HOME/.cargo"
+
+          RUSTUP_BIN="$(brew --prefix rustup)/bin"
+          PYTHON_BIN="$(brew --prefix python@3.13)/bin"
+
+          export PATH="$HOME/.dotnet:$HOME/.dotnet/tools:$RUSTUP_BIN:$CARGO_HOME/bin:$PYTHON_BIN:$HOME/.local/bin:$PATH"
+
+          echo "Build-step toolchain PATH: $PATH"
+
+          command -v rustup
+          command -v cargo
+          command -v rustc
+
+          rustup show active-toolchain
+          cargo --version
+          rustc --version
+
+          IPA_DIR="$CM_BUILD_DIR/artifacts/ios-arm64"
+          LOG_DIR="$CM_BUILD_DIR/artifacts/ios-arm64-logs"
+
+          mkdir -p "$IPA_DIR" "$LOG_DIR"
 
           dotnet publish OpenUtauMobile.iOS/OpenUtauMobile.iOS.csproj \
             --configuration "$CONFIGURATION" \
             --framework net10.0-ios \
             --runtime ios-arm64 \
-            --self-contained true \
             -p:BuildIpa=true \
             -p:EnableCodeSigning=false \
             -p:Codesign=false \
-            -p:ArchiveOnBuild=true \
-            -bl:artifacts/ios-arm64-logs/build.binlog \
-            2>&1 | tee artifacts/ios-arm64-logs/build.log
+            -bl:"$LOG_DIR/build.binlog" \
+            --verbosity minimal
 
-          IPA_PATH="$(find OpenUtauMobile.iOS/bin/Release -name '*.ipa' -type f -print -quit)"
+          IPA_SOURCE="$(find OpenUtauMobile.iOS/bin/Release -type f -name '*.ipa' -print -quit)"
 
-          if [ -z "$IPA_PATH" ]; then
-            echo "ERROR: No IPA was generated."
-            find OpenUtauMobile.iOS/bin/Release -maxdepth 6 -type f | sort
+          if [ -z "$IPA_SOURCE" ]; then
+            echo "ERROR: dotnet publish completed but no IPA was produced."
+            find OpenUtauMobile.iOS/bin/Release -maxdepth 7 -type f -print | sort | tail -150 || true
             exit 1
           fi
 
-          cp "$IPA_PATH" artifacts/ios-arm64/OpenFlat-VOCALOID-iOS-unsigned.ipa
+          IPA_PATH="$IPA_DIR/OpenFlat-iOS-unsigned.ipa"
 
-          unzip -p artifacts/ios-arm64/OpenFlat-VOCALOID-iOS-unsigned.ipa \
-            'Payload/*.app/Info.plist' \
-            > artifacts/ios-arm64-logs/Info.plist
+          cp "$IPA_SOURCE" "$IPA_PATH"
+          test -s "$IPA_PATH"
 
-          plutil -lint artifacts/ios-arm64-logs/Info.plist
+          python3 - "$IPA_PATH" <<'PY'
+          import plistlib
+          import sys
+          from zipfile import ZipFile
 
-          echo "IPA successfully packaged:"
-          ls -lh artifacts/ios-arm64/OpenFlat-VOCALOID-iOS-unsigned.ipa
+          ipa_path = sys.argv[1]
 
-          cd artifacts
-          zip -qr ios-arm64-logs.zip ios-arm64-logs
+          with ZipFile(ipa_path) as ipa:
+              plist_paths = [
+                  name for name in ipa.namelist()
+                  if name.startswith("Payload/") and name.endswith(".app/Info.plist")
+              ]
+
+              if len(plist_paths) != 1:
+                  raise SystemExit(
+                      f"Expected one app Info.plist, found {len(plist_paths)}"
+                  )
+
+              info = plistlib.loads(ipa.read(plist_paths[0]))
+
+          minimum = tuple(
+              int(part)
+              for part in info.get("MinimumOSVersion", "0").split(".")
+          )
+
+          if minimum < (15, 1):
+              raise SystemExit(
+                  f"MinimumOSVersion is {info.get('MinimumOSVersion')}; expected at least 15.1"
+              )
+
+          project_uti = "pers.vocoder712.openutaumobile.ustx"
+          document_types = info.get("CFBundleDocumentTypes", [])
+
+          if not any(
+              project_uti in item.get("LSItemContentTypes", [])
+              for item in document_types
+          ):
+              raise SystemExit(
+                  f"IPA does not register the USTX document type {project_uti}"
+              )
+
+          if "audio" not in info.get("UIBackgroundModes", []):
+              raise SystemExit("IPA does not declare the audio background mode")
+
+          print(f"Validated IPA: {ipa_path}")
+          print(f"Bundle identifier: {info.get('CFBundleIdentifier', 'unknown')}")
+          print(f"Minimum iOS: {info['MinimumOSVersion']}")
+          print("USTX document type: registered")
+          print("Background audio: enabled")
+          PY
+
+          shasum -a 256 "$IPA_PATH"
+
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$LOG_DIR" "$IPA_DIR/build-logs.zip"
 
     artifacts:
       - artifacts/ios-arm64/*.ipa
-      - artifacts/ios-arm64-logs.zip
+      - artifacts/ios-arm64/*.zip
       - artifacts/ios-arm64-logs/**
-
-    publishing:
-      email:
-        recipients:
-          - $CM_EMAIL
-        notify:
-          success: true
-          failure: true

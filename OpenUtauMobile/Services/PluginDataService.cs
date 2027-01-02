@@ -30,7 +30,7 @@ public static class PluginDataService
         {
             await Dispatcher.UIThread.InvokeAsync(async () =>
             {
-                HashSet<string> pending = [with(Preferences.Default.PendingPluginDataClears, StringComparer.Ordinal)];
+                HashSet<string> pending = new(Preferences.Default.PendingPluginDataClears, StringComparer.Ordinal);
                 if (clear) pending.Add(pluginId);
                 else pending.Remove(pluginId);
                 List<string> saved = [.. pending.Order(StringComparer.Ordinal)];

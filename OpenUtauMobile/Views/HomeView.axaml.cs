@@ -146,8 +146,8 @@ public partial class HomeView : UserControl
 
         if (_isLandscape)
         {
-            MainLayoutGrid.RowDefinitions = [with("Auto, *")];
-            MainLayoutGrid.ColumnDefinitions = [with("Auto, *")];
+            MainLayoutGrid.RowDefinitions = new RowDefinitions { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) };
+            MainLayoutGrid.ColumnDefinitions = new ColumnDefinitions { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) };
 
             Grid.SetRow(RecoveryHost, 0);
             Grid.SetColumn(RecoveryHost, 0);
